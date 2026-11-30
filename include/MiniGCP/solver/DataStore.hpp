@@ -17,6 +17,12 @@
 namespace cp {
 
     /**
+     * @brief Type of a data word
+     */
+    using DataWord = sycl::vec<uint32_t, 4>;
+
+
+    /**
      * @brief Device-side data
      * @tparam Decision Decision type
      * @tparam Output Output pointer type
@@ -26,17 +32,18 @@ namespace cp {
     template<Decision Decision, IntVarPtr Output, bool localLocal, bool localState>
     class DataStore {
     public:
-        using word = sycl::vec<uint32_t, 4>;
+        Output output;
+        uint32_t outputSize;
 
         DataStore(
             sycl::queue& queue, std::array<std::span<std::byte const>, 3> data, uint32_t temporarySize,
             Output output, uint32_t outputSize, size_t nGroups, uint32_t maxDepth
-        ) : temporarySize(temporarySize), outputSize(outputSize), output(output) {
+        ) : output(output), outputSize(outputSize), temporarySize(temporarySize) {
             globalSize = data[0].size();
             localSize = data[1].size();
             stateSize = data[2].size();
-            localSize = (localSize + sizeof(word) - 1) / sizeof(word);
-            stateSize = (stateSize + sizeof(word) - 1) / sizeof(word);
+            localSize = (localSize + sizeof(DataWord) - 1) / sizeof(DataWord);
+            stateSize = (stateSize + sizeof(DataWord) - 1) / sizeof(DataWord);
             stackSize = maxDepth;
             size_t allocLocalSize = localSize * (1 + nGroups);
             size_t allocStateSize = stateSize * (1 + (stackSize + 1) * nGroups);
@@ -47,14 +54,14 @@ namespace cp {
             }
 
             globalData = globalSize == 0 ? nullptr : sycl::malloc_device<std::byte>(globalSize, queue);
-            localData = localSize == 0 ? nullptr : sycl::malloc_device<word>(allocLocalSize, queue);
-            stateData = stateSize == 0 ? nullptr : sycl::malloc_device<word>(allocStateSize, queue);
+            localData = localSize == 0 ? nullptr : sycl::malloc_device<DataWord>(allocLocalSize, queue);
+            stateData = stateSize == 0 ? nullptr : sycl::malloc_device<DataWord>(allocStateSize, queue);
             outputData = sycl::malloc_device<int32_t>((outputSize + 1) * nGroups, queue);
             decisions = sycl::malloc_device<Decision>(stackSize * nGroups, queue);
             tops = sycl::malloc_device<uint32_t>(nGroups, queue);
             if (globalSize > 0) queue.memcpy(globalData, data[0].data(), globalSize);
-            if (localSize > 0) queue.memcpy(localData, data[1].data(), localSize * sizeof(word));
-            if (stateSize > 0) queue.memcpy(stateData, data[2].data(), stateSize * sizeof(word));
+            if (localSize > 0) queue.memcpy(localData, data[1].data(), localSize * sizeof(DataWord));
+            if (stateSize > 0) queue.memcpy(stateData, data[2].data(), stateSize * sizeof(DataWord));
             queue.memcpy(outputData, outputInit, sizeof(int32_t) * (outputSize + 1) * nGroups);
             queue.memset(tops, 0, sizeof(uint32_t) * nGroups);
             queue.wait();
@@ -100,11 +107,22 @@ namespace cp {
             delete[] outputData;
         }
 
+        /**
+         * @brief Check whether a group of threads is solving a problem
+         * @param queue SYCL queue
+         * @param i Index of the group
+         */
+        bool isSolving(sycl::queue& queue, uint32_t i) const {
+            uint32_t top;
+            queue.memcpy(&top, tops + i, sizeof(uint32_t)).wait();
+            return top != 0;
+        }
+
 
         using LocalMemory = std::tuple<
             sycl::local_accessor<std::byte>,
-            sycl::local_accessor<word>,
-            sycl::local_accessor<word>
+            sycl::local_accessor<DataWord>,
+            sycl::local_accessor<DataWord>
         >;
 
         /**
@@ -113,14 +131,14 @@ namespace cp {
         LocalMemory getLocalMemory(sycl::handler& handler) const {
             return {
                 sycl::local_accessor<std::byte>(temporarySize + 4, handler), // Add 4 bytes for utils
-                sycl::local_accessor<word>(localLocal ? localSize : 0, handler),
-                sycl::local_accessor<word>(localState ? stateSize : 0, handler)
+                sycl::local_accessor<DataWord>(localLocal ? localSize : 0, handler),
+                sycl::local_accessor<DataWord>(localState ? stateSize : 0, handler)
             };
         }
 
         /**
          * @brief Get the context of a thread
-         * @param item Current thread
+         * @param item Current threadw const* 
          * @param error Error stream
          * @param local Local memory
          * @return Current context
@@ -143,20 +161,49 @@ namespace cp {
          * @param ctx Current context
          */
         void reset(Context ctx) const {
-            copy(ctx.item, localData, ctx.getData<word, Scope::local>(0), localSize);
-            copy(ctx.item, stateData, ctx.getData<word, Scope::state>(0), stateSize);
+            copy(ctx.item, localData, ctx.getData<DataWord, Scope::local>(0), localSize);
+            copy(ctx.item, stateData, ctx.getData<DataWord, Scope::state>(0), stateSize);
+            tops[ctx.item.get_group(0)] = 1;
+        }
+
+        /**
+         * @brief Copy local and state data from a source
+         * @param ctx Current context
+         * @param src The source
+         */
+        void restore(Context ctx, DataWord const* src) const {
+            copy(ctx.item, src, ctx.getData<DataWord, Scope::local>(0), localSize);
+            copy(ctx.item, src + localSize, ctx.getData<DataWord, Scope::state>(0), stateSize);
+            tops[ctx.item.get_group(0)] = 1;
+        }
+
+        /**
+         * @brief Copy local and state data to a destination
+         * @param ctx Current context
+         * @param dst The destination
+         */
+        void save(Context ctx, DataWord* dst) const {
+            copy(ctx.item, ctx.getData<DataWord, Scope::local>(0), dst, localSize);
+            copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), dst + localSize, stateSize);
+        }
+
+        /**
+         * @brief Get the number of words required to store local and state data
+         */
+        uint32_t getSaveSize() const {
+            return localSize + stateSize;
         }
 
         /**
          * @brief Save data stored in local memory to global memory
          * @param ctx Current context
          */
-        void save(Context ctx) const {
+        void saveLocal(Context ctx) const {
             if (localLocal) {
-                copy(ctx.item, ctx.getData<word, Scope::local>(0), localData + localSize * (1 + ctx.item.get_group(0)), localSize);
+                copy(ctx.item, ctx.getData<DataWord, Scope::local>(0), localData + localSize * (1 + ctx.item.get_group(0)), localSize);
             }
             if (localState) {
-                copy(ctx.item, ctx.getData<word, Scope::state>(0), stateData + stateSize * (1 + ctx.item.get_group(0)), stateSize);
+                copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), stateData + stateSize * (1 + ctx.item.get_group(0)), stateSize);
             }
         }
 
@@ -164,12 +211,12 @@ namespace cp {
          * @brief Restore data stored in local memory from global memory
          * @param ctx Current context
          */
-        void restore(Context ctx) const {
+        void restoreLocal(Context ctx) const {
             if (localLocal) {
-                copy(ctx.item, localData + localSize * (1 + ctx.item.get_group(0)), ctx.getData<word, Scope::local>(0), localSize);
+                copy(ctx.item, localData + localSize * (1 + ctx.item.get_group(0)), ctx.getData<DataWord, Scope::local>(0), localSize);
             }
             if (localState) {
-                copy(ctx.item, stateData + stateSize * (1 + ctx.item.get_group(0)), ctx.getData<word, Scope::state>(0), stateSize);
+                copy(ctx.item, stateData + stateSize * (1 + ctx.item.get_group(0)), ctx.getData<DataWord, Scope::state>(0), stateSize);
             }
         }
 
@@ -178,20 +225,21 @@ namespace cp {
          * @brief Push state data and a decision onto the stack
          * @param ctx Current context
          * @param decision The decision
-         * @return Whether the push succeeded
          */
-        bool push(Context ctx, Decision decision) const {
-            uint32_t index = tops[ctx.item.get_group(0)];
-            if (index >= stackSize) return false;
+        void push(Context ctx, Decision decision) const {
+            uint32_t top = tops[ctx.item.get_group(0)];
+            if (top > stackSize) {
+                ctx.error << "Stack overflow. This probably means that the search strategy specified an incorrect maximum depth.\n";
+                return;
+            }
             sycl::group_barrier(ctx.item.get_group());
+            uint32_t index = top - 1;
             if (ctx.item.get_local_id(0) == 0) {
-                //printf("Push %d\n", index);
-                tops[ctx.item.get_group(0)] = index + 1;
+                tops[ctx.item.get_group(0)] = top + 1;
                 decisions[ctx.item.get_group_range(0) * index + ctx.item.get_group(0)] = decision;
             }
-            word* frame = stateData + stateSize * (1 + ctx.item.get_group_range(0) * (1 + index) + ctx.item.get_group(0));
-            copy(ctx.item, ctx.getData<word, Scope::state>(0), frame, stateSize);
-            return true;
+            DataWord* frame = stateData + stateSize * (1 + ctx.item.get_group_range(0) * (1 + index) + ctx.item.get_group(0));
+            copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), frame, stateSize);
         }
 
         /**
@@ -200,16 +248,24 @@ namespace cp {
          * @return The decision if the pop succeeded
          */
         std::optional<Decision> pop(Context ctx) const {
-            uint32_t index = tops[ctx.item.get_group(0)] - 1;
-            if (index == -1) return {};
+            uint32_t top = tops[ctx.item.get_group(0)] - 1;
             sycl::group_barrier(ctx.item.get_group());
             if (ctx.item.get_local_id(0) == 0) {
-                //printf("Pop %d\n", index);
-                tops[ctx.item.get_group(0)] = index;
+                tops[ctx.item.get_group(0)] = top;
             }
-            word* frame = stateData + stateSize * (1 + ctx.item.get_group_range(0) * (1 + index) + ctx.item.get_group(0));
-            copy(ctx.item, frame, ctx.getData<word, Scope::state>(0), stateSize);
+            if (top == 0) return {};
+            uint32_t index = top - 1;
+            DataWord* frame = stateData + stateSize * (1 + ctx.item.get_group_range(0) * (1 + index) + ctx.item.get_group(0));
+            copy(ctx.item, frame, ctx.getData<DataWord, Scope::state>(0), stateSize);
             return decisions[ctx.item.get_group_range(0) * index + ctx.item.get_group(0)];
+        }
+
+        /**
+         * @brief Check whether the group of threads is solving a problem
+         * @param ctx Current context
+         */
+        bool isSolving(Context ctx) const {
+            return tops[ctx.item.get_group(0)] != 0;
         }
 
         /**
@@ -247,14 +303,12 @@ namespace cp {
         uint32_t stateSize;
         uint32_t stackSize;
         uint32_t temporarySize;
-        uint32_t outputSize;
         std::byte* globalData;
-        word* localData;
-        word* stateData; // Stacks of states
+        DataWord* localData;
+        DataWord* stateData; // Stacks of states
         int32_t* outputData; // Values of the output variables
         Decision* decisions; // Stack of decisions
         uint32_t* tops; // Top of the stacks
-        Output output;
 
         /**
          * @brief Copy some data from a source to a destination with a group of threads.
@@ -263,7 +317,7 @@ namespace cp {
          * @param dst The destination
          * @param size Number of words to copy
          */
-        void copy(sycl::nd_item<1> item, word const* src, word* dst, uint32_t size) const {
+        void copy(sycl::nd_item<1> item, DataWord const* src, DataWord* dst, uint32_t size) const {
             for (uint32_t i = item.get_local_id(0); i < size; i += item.get_local_range(0)) {
                 dst[i] = src[i];
             }

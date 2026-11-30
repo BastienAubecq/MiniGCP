@@ -60,6 +60,7 @@ namespace cp {
          * @return Whether the current node is inconsistent
          */
         bool exploreCurrent(Context ctx) const {
+            //if (ctx.item.get_local_id(0) == 0) sycl::ext::oneapi::experimental::printf("Explore\n");
             if (ctx.item.get_local_id(0) == 0) statistics->addNode();
             bool inconsistent = false;
             if (ctx.item.get_local_id(0) == 0) {
@@ -79,12 +80,10 @@ namespace cp {
          * @return Whether the current node is a solution
          */
         bool moveLeft(Context ctx) const {
-            //if (ctx.item.get_local_id(0) == 0) printf("Move left\n");
+            //if (ctx.item.get_local_id(0) == 0) sycl::ext::oneapi::experimental::printf("Move left\n");
             std::optional<DecisionOf<Strategy>> decision = strategy.split(ctx);
             if (decision) {
-                if (!data.push(ctx, *decision)) {
-                    ctx.error << "Stack overflow. This probably means that the search strategy specified an incorrect maximum depth.\n";
-                }
+                data.push(ctx, *decision);
                 if (ctx.item.get_local_id(0) == 0) decision->applyLeft(ctx);
                 sycl::group_barrier(ctx.item.get_group());
             }
@@ -106,7 +105,7 @@ namespace cp {
          * @return Whether the search is completed
          */
         bool moveRight(Context ctx) const {
-            //if (ctx.item.get_local_id(0) == 0) printf("Move right\n");
+            //if (ctx.item.get_local_id(0) == 0) sycl::ext::oneapi::experimental::printf("Move right\n");
             std::optional<DecisionOf<Strategy>> decision = data.pop(ctx);
             if (decision) {
                 if (ctx.item.get_local_id(0) == 0) decision->applyRight(ctx);
@@ -158,15 +157,6 @@ namespace cp {
             other.solver.invalidate();
         }
 
-        Solver& operator=(Solver other) {
-            std::swap(queue, other.queue);
-            std::swap(params, other.params);
-            std::swap(solver, other.solver);
-            std::swap(statistics, other.statistics);
-            std::swap(solution, other.solution);
-            return *this;
-        }
-
 
         /**
          * @brief Get the search statistics
@@ -191,30 +181,29 @@ namespace cp {
         std::vector<int32_t> solution;
 
         /**
-         * @brief Execute a kernel on the device
-         * @param solver Device solver
-         * @param nGroups Number of work groups
+         * @brief Launch a solving kernel
          * @param kernel The kernel
          */
         template<typename Kernel>
-        void parallelFor(DeviceSolver<Objective, Output, Strategy, DeviceParams, Constraints...>& solver, uint32_t nGroups, Kernel kernel) {
-            queue.submit([=](sycl::handler& handler) {
+        void parallelFor(Kernel kernel) {
+            if (statistics.completed) return;
+            auto solver = this->solver;
+
+            queue.submit([&](sycl::handler& handler) {
                 auto local = solver.data.getLocalMemory(handler);
                 sycl::stream error(8192, 1024, handler);
 
-                handler.parallel_for(sycl::nd_range<1>(nGroups * DeviceParams::groupSize, DeviceParams::groupSize), [=](sycl::nd_item<1> item) {
-                    if (solver.statistics->completed) return;
-
+                handler.parallel_for(sycl::nd_range<1>(params.nGroups * DeviceParams::groupSize, DeviceParams::groupSize), [=](sycl::nd_item<1> item) {
                     Context ctx = solver.data.getContext(item, error, local);
-                    if (!solver.firstSearch) solver.data.restore(ctx);
+                    if (solver.data.isSolving(ctx)) solver.data.restoreLocal(ctx);
                     kernel(ctx, solver);
-                    solver.data.save(ctx);
+                    if (solver.data.isSolving(ctx)) solver.data.saveLocal(ctx);
                 });
             }).wait();
 
-            solver.firstSearch = false;
+            this->solver.firstSearch = false;
             queue.memcpy(&statistics, solver.statistics, sizeof(SearchStatistics)).wait();
-            solver.data.getOutput(queue, nGroups, statistics.objective, solution.data());
+            solver.data.getOutput(queue, params.nGroups, statistics.objective, solution.data());
         }
     };
 

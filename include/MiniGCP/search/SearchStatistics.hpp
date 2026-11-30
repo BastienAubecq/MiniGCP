@@ -27,14 +27,14 @@ namespace cp {
         uint32_t nFailures = 0;
 
         /**
+         * @brief Number of subproblems solved
+         */
+        uint32_t nSubproblems = 0;
+
+        /**
          * @brief Best objective value found for an optimization problem
          */
         int32_t objective = INT32_MAX;
-
-        /**
-         * @brief Index of the next subproblem to solve
-         */
-        uint32_t nextSubproblem = 0;
 
         /**
          * @brief Whether the search tree was fully explored
@@ -46,7 +46,6 @@ namespace cp {
          * @brief Increment the node counter
          */
         void addNode() {
-            //printf("Node\n");
             u32_atomic(nNodes).fetch_add(1);
         }
 
@@ -54,7 +53,6 @@ namespace cp {
          * @brief Increment the solution counter
          */
         void addSolution() {
-            //printf("Solution\n");
             u32_atomic(nSolutions).fetch_add(1);
         }
 
@@ -62,8 +60,14 @@ namespace cp {
          * @brief Increment the failure counter
          */
         void addFailure() {
-            //printf("Failure\n");
             u32_atomic(nFailures).fetch_add(1);
+        }
+
+        /**
+         * @brief Increment the subproblem counter
+         */
+        void addSubproblem() {
+            u32_atomic(nSubproblems).fetch_add(1);
         }
         
         /**
@@ -72,13 +76,6 @@ namespace cp {
          */
         void updateObjective(int32_t value) {
             i32_atomic(objective).fetch_min(value);
-        }
-
-        /**
-         * @brief Get the next subproblem
-         */
-        uint32_t getSubproblem() {
-            return u32_atomic(nextSubproblem).fetch_add(1);
         }
 
 
@@ -93,8 +90,8 @@ namespace cp {
             "Solutions: " << stats.nSolutions <<
             "\nNodes: " << stats.nNodes <<
             "\nFailures: " << stats.nFailures <<
+            "\nSubproblems: " << stats.nSubproblems <<
             "\nObjective: " << stats.objective <<
-            "\nSubproblem: " << stats.nextSubproblem <<
             "\nCompleted: " << stats.completed;
     }
 
