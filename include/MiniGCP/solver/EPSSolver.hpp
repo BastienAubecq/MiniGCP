@@ -60,6 +60,8 @@ namespace cp {
 
             while (!this->statistics.completed && !limit(this->statistics)) {
                 //std::cout << "Solve batch" << std::endl;
+                //this->queue.memset(test, 0, this->params.nGroups * sizeof(uint32_t)).wait();
+
                 this->parallelFor([=](Context ctx, auto solver) {
                     // Leader (group 0) generates subproblems, others solve previous subproblems
                     if (ctx.item.get_group(0) == 0) {
@@ -67,6 +69,7 @@ namespace cp {
                         else if (!solver.data.isSolving(ctx.item.get_group(0))) return;
 
                         // Generate subproblems
+                        //uint32_t count = 0;
                         while (nSubproblems[leaderIndex] < batchSize && solver.continueSearch(ctx, limit)) {
                             // Find current subproblem size
                             float size = 0;
@@ -82,12 +85,15 @@ namespace cp {
                                 if (ctx.item.get_local_id(0) == 0) nSubproblems[leaderIndex]++;
                             }
 
+                            //if (size >= subproblemSize) count++;
                             if (size < subproblemSize || solver.exploreCurrent(ctx) || solver.moveLeft(ctx)) {
                                 if (solver.moveRight(ctx)) break;
                             }
                         }
+                        //test[ctx.item.get_group(0)] = count;
                     }
                     else {
+                        //uint32_t count = 0;
                         while (true) {
                             // Get next subproblem
                             if (!solver.data.isSolving(ctx.item.get_group(0))) {
@@ -98,7 +104,7 @@ namespace cp {
                                 }
                                 i = sycl::group_broadcast(ctx.item.get_group(), i, 0);
                                 if (i < 0) {
-                                    //test[ctx.item.get_group(0)] = solver.statistics->nNodes;
+                                    //test[ctx.item.get_group(0)] = count;
                                     return;
                                 }
                                 solver.data.restore(ctx, subproblems + solver.data.getSaveSize() * ((1 - leaderIndex) * batchSize + i));
@@ -106,10 +112,16 @@ namespace cp {
 
                             // Solve subproblem
                             while (true) {
-                                if ( // Stop after limit or when new subproblems are needed
-                                    !solver.continueSearch(ctx, limit) ||
-                                    (nSubproblems[1 - leaderIndex] <= 0 && nSubproblems[leaderIndex] > 0 && !solver.data.isSolving(0))
-                                ) return;
+                                // Stop if the limit is reached or more subproblems are needed and available
+                                if (!solver.continueSearch(ctx, limit) || (
+                                    nSubproblems[1 - leaderIndex] < 0 &&
+                                    nSubproblems[leaderIndex] > 0 && (nSubproblems[leaderIndex] > 0 || !solver.data.isSolving(0))
+                                )) {
+                                    //test[ctx.item.get_group(0)] = count;
+                                    return;
+                                }
+        
+                                //count++;
                                 if (solver.exploreCurrent(ctx) || solver.moveLeft(ctx)) {
                                     if (solver.moveRight(ctx)) {
                                         if (ctx.item.get_local_id(0) == 0) solver.statistics->addSubproblem();
@@ -121,16 +133,16 @@ namespace cp {
                     }
                 });
 
-                /*this->queue.memcpy(testArr, test, this->params.nGroups * sizeof(uint32_t)).wait();
-                for (int i = 0; i < this->params.nGroups; i++) {
-                    std::cout << testArr[i] << " ";
-                }
-                std::cout << std::endl;*/
+                //this->queue.memcpy(testArr, test, this->params.nGroups * sizeof(uint32_t)).wait();
+                //for (int i = 0; i < this->params.nGroups; i++) {
+                //    std::cout << testArr[i] << " ";
+                //}
+                //std::cout << std::endl;
 
                 // Check whether all subproblems have been generated and solved
                 int32_t nSubproblemsArr[2];
                 this->queue.memcpy(nSubproblemsArr, nSubproblems, sizeof(nSubproblemsArr)).wait();
-                //std::cout << nSubproblemsArr[leaderIndex] << " subproblems generated" << std::endl;
+                //std::cout << nSubproblemsArr[leaderIndex] << " generated, " << this->statistics.nSubproblems << " solved" << std::endl;
                 if (nSubproblemsArr[leaderIndex] == 0 && !this->solver.data.isSolving(this->queue, 0)) {
                     this->statistics.completed = true;
                 }

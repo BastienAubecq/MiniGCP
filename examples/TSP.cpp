@@ -83,7 +83,7 @@ public:
         model.constraint(Sum(model, cost, n, objective));
 
         FirstFail strategy(succ, n);
-        return EPSSolver(model, Minimization(objective), succ, n, strategy, params, 0.2f, 10000);
+        return EPSSolver(model, Minimization(objective), succ, n, strategy, params, 0.3f, 10000);
     }
 
 

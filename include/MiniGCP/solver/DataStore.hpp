@@ -253,7 +253,10 @@ namespace cp {
             if (ctx.item.get_local_id(0) == 0) {
                 tops[ctx.item.get_group(0)] = top;
             }
-            if (top == 0) return {};
+            if (top == 0) {
+                sycl::group_barrier(ctx.item.get_group());
+                return {};
+            }
             uint32_t index = top - 1;
             DataWord* frame = stateData + stateSize * (1 + ctx.item.get_group_range(0) * (1 + index) + ctx.item.get_group(0));
             copy(ctx.item, frame, ctx.getData<DataWord, Scope::state>(0), stateSize);
