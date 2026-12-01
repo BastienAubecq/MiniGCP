@@ -261,11 +261,11 @@ namespace cp {
         }
 
         /**
-         * @brief Check whether the group of threads is solving a problem
-         * @param ctx Current context
+         * @brief Check whether a group of threads is solving a problem
+         * @param i Index of the group
          */
-        bool isSolving(Context ctx) const {
-            return tops[ctx.item.get_group(0)] != 0;
+        bool isSolving(uint32_t i) const {
+            return tops[i] != 0;
         }
 
         /**

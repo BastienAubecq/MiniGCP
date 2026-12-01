@@ -126,7 +126,7 @@ public:
         model.constraint(Maximum(model, start + durationsPtr, nActivities, objective));
 
         MinFirst strategy(start, nActivities);
-        return DFSSolver(model, Minimization(objective), start, nActivities, strategy, params);
+        return EPSSolver(model, Minimization(objective), start, nActivities, strategy, params, 0.2f, 10000);
     }
 
 
@@ -175,7 +175,7 @@ public:
         model.constraint(Maximum(model, start + durationsPtr, nActivities, objective));
 
         MinFirst strategy(start, nActivities);
-        return DFSSolver(model, Minimization(objective), start, nActivities, strategy, params);
+        return EPSSolver(model, Minimization(objective), start, nActivities, strategy, params, 0.2f, 10000);
     }
 
 
@@ -193,7 +193,7 @@ int main(int argc, char const* const* argv) {
     }
 
     RCPSP rcpsp(argv[1]);
-    DeviceParams<128> params(sycl::gpu_selector_v, 1);
+    DeviceParams<128> params(sycl::gpu_selector_v, 568);
     auto solver = rcpsp.solver(params);
     solver.solve(noLimit);
 

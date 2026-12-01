@@ -24,7 +24,7 @@ static auto getNQueensSolver(uint32_t n, IsDeviceParams auto params) {
     model.constraint(AllDifferentFWC(model, -variables + Range(), n));
 
     FirstFail strategy(variables, n);
-    return DFSSolver(model, Satisfaction(), variables, n, strategy, params);
+    return EPSSolver(model, Satisfaction(), variables, n, strategy, params, 0.2f, 10000);
 }
 
 
@@ -51,7 +51,7 @@ static auto getNQueensBinarySolver(uint32_t n, IsDeviceParams auto params) {
     }
 
     FirstFail strategy(variables, n);
-    return DFSSolver(model, Satisfaction(), variables, n, strategy, params);
+    return EPSSolver(model, Satisfaction(), variables, n, strategy, params, 0.2f, 10000);
 }
 
 
@@ -64,7 +64,7 @@ int main(int argc, char const* const* argv) {
 
     uint32_t n = std::stoi(argv[1]);
     uint32_t limit = argc == 3 ? std::stoi(argv[2]) : UINT32_MAX;
-    DeviceParams<128> params(sycl::gpu_selector_v, 1);
+    DeviceParams<128> params(sycl::gpu_selector_v, 568);
     auto solver = getNQueensSolver(n, params);
     solver.solve([=](SearchStatistics stats) { return stats.nSolutions >= limit; });
 

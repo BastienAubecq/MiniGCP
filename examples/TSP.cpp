@@ -83,7 +83,7 @@ public:
         model.constraint(Sum(model, cost, n, objective));
 
         FirstFail strategy(succ, n);
-        return DFSSolver(model, Minimization(objective), succ, n, strategy, params);
+        return EPSSolver(model, Minimization(objective), succ, n, strategy, params, 0.2f, 10000);
     }
 
 
@@ -101,7 +101,7 @@ int main(int argc, char const* const* argv) {
     }
 
     TSP tsp(argv[1]);
-    DeviceParams<128> params(sycl::gpu_selector_v, 1);
+    DeviceParams<128> params(sycl::gpu_selector_v, 568);
     auto solver = tsp.solver(params);
     solver.solve(noLimit);
 

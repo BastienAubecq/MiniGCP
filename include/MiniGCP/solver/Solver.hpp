@@ -60,7 +60,7 @@ namespace cp {
          * @return Whether the current node is inconsistent
          */
         bool exploreCurrent(Context ctx) const {
-            //if (ctx.item.get_local_id(0) == 0) sycl::ext::oneapi::experimental::printf("Explore\n");
+            //if (ctx.item.get_local_id(0) == 0) printf("Explore %ld\n", ctx.item.get_group(0));
             if (ctx.item.get_local_id(0) == 0) statistics->addNode();
             bool inconsistent = false;
             if (ctx.item.get_local_id(0) == 0) {
@@ -80,7 +80,7 @@ namespace cp {
          * @return Whether the current node is a solution
          */
         bool moveLeft(Context ctx) const {
-            //if (ctx.item.get_local_id(0) == 0) sycl::ext::oneapi::experimental::printf("Move left\n");
+            //if (ctx.item.get_local_id(0) == 0) printf("Move left %ld\n", ctx.item.get_group(0));
             std::optional<DecisionOf<Strategy>> decision = strategy.split(ctx);
             if (decision) {
                 data.push(ctx, *decision);
@@ -105,7 +105,7 @@ namespace cp {
          * @return Whether the search is completed
          */
         bool moveRight(Context ctx) const {
-            //if (ctx.item.get_local_id(0) == 0) sycl::ext::oneapi::experimental::printf("Move right\n");
+            //if (ctx.item.get_local_id(0) == 0) printf("Move right %ld\n", ctx.item.get_group(0));
             std::optional<DecisionOf<Strategy>> decision = data.pop(ctx);
             if (decision) {
                 if (ctx.item.get_local_id(0) == 0) decision->applyRight(ctx);
@@ -195,9 +195,9 @@ namespace cp {
 
                 handler.parallel_for(sycl::nd_range<1>(params.nGroups * DeviceParams::groupSize, DeviceParams::groupSize), [=](sycl::nd_item<1> item) {
                     Context ctx = solver.data.getContext(item, error, local);
-                    if (solver.data.isSolving(ctx)) solver.data.restoreLocal(ctx);
+                    if (solver.data.isSolving(ctx.item.get_group(0))) solver.data.restoreLocal(ctx);
                     kernel(ctx, solver);
-                    if (solver.data.isSolving(ctx)) solver.data.saveLocal(ctx);
+                    if (solver.data.isSolving(ctx.item.get_group(0))) solver.data.saveLocal(ctx);
                 });
             }).wait();
 
