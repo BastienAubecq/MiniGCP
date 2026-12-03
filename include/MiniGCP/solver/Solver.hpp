@@ -32,7 +32,7 @@ namespace cp {
         SearchStatistics* statistics;
         bool firstSearch = true;
 
-        DeviceSolver(sycl::queue& queue, Model<Constraints...> model, Objective objective, Output output, uint32_t outputSize, Strategy strategy, uint32_t nGroups) :
+        DeviceSolver(sycl::queue& queue, Model<Constraints...>& model, Objective objective, Output output, uint32_t outputSize, Strategy strategy, uint32_t nGroups) :
             objective(objective), strategy(strategy),
             data(queue, model.getData(), model.getTemporarySize(), output, outputSize, nGroups, strategy.maxDepth()),
             constraints(queue, model.getConstraints()) {
@@ -113,19 +113,6 @@ namespace cp {
             }
             return !decision;
         }
-
-        /**
-         * @brief Evaluate a search limit
-         * @param ctx Current context
-         * @param limit The limit
-         * @return Whether the search should continue
-         */
-        bool continueSearch(Context ctx, SearchLimit auto limit) const {
-            // Check only with first thread to make sure all threads get the same value
-            bool stop = false;
-            if (ctx.item.get_local_id(0) == 0 && limit(*statistics)) stop = true;
-            return !sycl::group_broadcast(ctx.item.get_group(), stop, 0);
-        }
     };
 
 
@@ -136,7 +123,7 @@ namespace cp {
     template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraints>
     class Solver {
     public:
-        Solver(Model<Constraints...> model, Objective objective, Output output, uint32_t outputSize, Strategy strategy, DeviceParams params) :
+        Solver(Model<Constraints...>& model, Objective objective, Output output, uint32_t outputSize, Strategy strategy, DeviceParams params) :
             queue(params.selector, sycl::property_list()),
             params(params),
             solver(queue, model, objective, output, outputSize, strategy, params.nGroups),

@@ -70,7 +70,12 @@ namespace cp {
 
                         // Generate subproblems
                         //uint32_t count = 0;
-                        while (nSubproblems[leaderIndex] < batchSize && solver.continueSearch(ctx, limit)) {
+                        while (nSubproblems[leaderIndex] < batchSize) {
+                            // Stop if the limit is reached
+                            bool stop = ctx.item.get_local_id(0) == 0 && limit(*solver.statistics);
+                            stop = sycl::group_broadcast(ctx.item.get_group(), stop, 0);
+                            if (stop) break;
+
                             // Find current subproblem size
                             float size = 0;
                             for (uint32_t i = ctx.item.get_local_id(0); i < solver.data.outputSize; i += ctx.item.get_local_range(0)) {
@@ -113,10 +118,15 @@ namespace cp {
                             // Solve subproblem
                             while (true) {
                                 // Stop if the limit is reached or more subproblems are needed and available
-                                if (!solver.continueSearch(ctx, limit) || (
-                                    nSubproblems[1 - leaderIndex] < 0 &&
-                                    nSubproblems[leaderIndex] > 0 && (nSubproblems[leaderIndex] > 0 || !solver.data.isSolving(0))
-                                )) {
+                                bool stop = ctx.item.get_local_id(0) == 0 && (
+                                    limit(*solver.statistics) || (
+                                        nSubproblems[1 - leaderIndex] < 0 &&
+                                        nSubproblems[leaderIndex] > 0 &&
+                                        (nSubproblems[leaderIndex] == batchSize || !solver.data.isSolving(0))
+                                    )
+                                );
+                                stop = sycl::group_broadcast(ctx.item.get_group(), stop, 0);
+                                if (stop) {
                                     //test[ctx.item.get_group(0)] = count;
                                     return;
                                 }

@@ -19,7 +19,12 @@ namespace cp {
         void solve(SearchLimit auto limit) {
             this->parallelFor([=](Context ctx, auto solver) {
                 if (solver.firstSearch) solver.data.reset(ctx);
-                while (solver.continueSearch(ctx, limit)) {
+                while (true) {
+                    // Stop if the limit is reached
+                    bool stop = ctx.item.get_local_id(0) == 0 && limit(*solver.statistics);
+                    stop = sycl::group_broadcast(ctx.item.get_group(), stop, 0);
+                    if (stop) break;
+
                     if (solver.exploreCurrent(ctx) || solver.moveLeft(ctx)) {
                         if (solver.moveRight(ctx)) {
                             solver.statistics->completed = true;

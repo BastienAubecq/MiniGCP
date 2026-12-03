@@ -59,9 +59,9 @@ namespace cp {
             outputData = sycl::malloc_device<int32_t>((outputSize + 1) * nGroups, queue);
             decisions = sycl::malloc_device<Decision>(stackSize * nGroups, queue);
             tops = sycl::malloc_device<uint32_t>(nGroups, queue);
-            if (globalSize > 0) queue.memcpy(globalData, data[0].data(), globalSize);
-            if (localSize > 0) queue.memcpy(localData, data[1].data(), localSize * sizeof(DataWord));
-            if (stateSize > 0) queue.memcpy(stateData, data[2].data(), stateSize * sizeof(DataWord));
+            if (globalSize > 0) queue.memcpy(globalData, data[0].data(), data[0].size());
+            if (localSize > 0) queue.memcpy(localData, data[1].data(), data[1].size());
+            if (stateSize > 0) queue.memcpy(stateData, data[2].data(), data[2].size());
             queue.memcpy(outputData, outputInit, sizeof(int32_t) * (outputSize + 1) * nGroups);
             queue.memset(tops, 0, sizeof(uint32_t) * nGroups);
             queue.wait();
