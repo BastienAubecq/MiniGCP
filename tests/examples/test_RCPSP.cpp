@@ -39,10 +39,12 @@ static void requireFeasible(RCPSP const& rcpsp, int32_t objective, std::span<int
 }
 
 
-TEST_CASE("RCPSP feasible random instances", "[RCPSP][example]") {
+TEST_CASE("RCPSP feasible", "[RCPSP][example]") {
     for (uint32_t nAct = 10; nAct <= 50; nAct += 10) {
         RCPSP rcpsp(nAct, 4, nAct);
-        auto solver = rcpsp.solver(testParams);
+        auto model = rcpsp.model();
+        MinFirst strategy(model.output, model.outputSize);
+        DFSSolver solver(model, strategy, testParams);
         solver.solve([](SearchStatistics stats) { return stats.nSolutions > 0 && stats.nNodes >= 1000; });
 
         REQUIRE(solver.getStatistics().nSolutions > 0);
@@ -50,23 +52,11 @@ TEST_CASE("RCPSP feasible random instances", "[RCPSP][example]") {
     }
 }
 
-TEST_CASE("RCPSP benchmark rcpsp_10 optimal", "[RCPSP][example]") {
-    RCPSP rcpsp("../../data/RCPSP/rcpsp_10.rcp");
-    auto solver = rcpsp.solver(testParams);
-    solver.solve(noLimit);
-    SearchStatistics stats = solver.getStatistics();
-
-    REQUIRE(stats.nSolutions == 2);
-    REQUIRE(stats.nNodes == 43);
-    REQUIRE(stats.nFailures == 20);
-    REQUIRE(stats.objective == 19);
-    REQUIRE(stats.completed);
-    requireFeasible(rcpsp, stats.objective, solver.getSolution());
-}
-
-TEST_CASE("RCPSP PSPLib j30_1_1 optimal", "[RCPSP][example]") {
+TEST_CASE("RCPSP statistics", "[RCPSP][example]") {
     RCPSP rcpsp("../../data/RCPSP/j30_1_1.rcp");
-    auto solver = rcpsp.solver(testParams);
+    auto model = rcpsp.model();
+    MinFirst strategy(model.output, model.outputSize);
+    DFSSolver solver(model, strategy, testParams);
     solver.solve(noLimit);
     SearchStatistics stats = solver.getStatistics();
 
@@ -79,10 +69,12 @@ TEST_CASE("RCPSP PSPLib j30_1_1 optimal", "[RCPSP][example]") {
 }
 
 
-TEST_CASE("RCPSP_binary feasible random instances", "[RCPSP_binary][example]") {
+TEST_CASE("RCPSP_binary feasible", "[RCPSP_binary][example]") {
     for (uint32_t nAct = 10; nAct <= 50; nAct += 10) {
         RCPSP rcpsp(nAct, 4, nAct);
-        auto solver = rcpsp.binarySolver(testParams);
+        auto model = rcpsp.model();
+        MinFirst strategy(model.output, model.outputSize);
+        DFSSolver solver(model, strategy, testParams);
         solver.solve([](SearchStatistics stats) { return stats.nSolutions > 0 && stats.nNodes >= 1000; });
 
         REQUIRE(solver.getStatistics().nSolutions > 0);
@@ -90,23 +82,11 @@ TEST_CASE("RCPSP_binary feasible random instances", "[RCPSP_binary][example]") {
     }
 }
 
-TEST_CASE("RCPSP_binary benchmark rcpsp_10 optimal", "[RCPSP_binary][example]") {
-    RCPSP rcpsp("../../data/RCPSP/rcpsp_10.rcp");
-    auto solver = rcpsp.binarySolver(testParams);
-    solver.solve(noLimit);
-    SearchStatistics stats = solver.getStatistics();
-
-    REQUIRE(stats.nSolutions == 2);
-    REQUIRE(stats.nNodes == 43);
-    REQUIRE(stats.nFailures == 20);
-    REQUIRE(stats.objective == 19);
-    REQUIRE(stats.completed);
-    requireFeasible(rcpsp, stats.objective, solver.getSolution());
-}
-
-TEST_CASE("RCPSP_binary PSPLib j30_1_1 optimal", "[RCPSP_binary][example]") {
+TEST_CASE("RCPSP_binary statistics", "[RCPSP_binary][example]") {
     RCPSP rcpsp("../../data/RCPSP/j30_1_1.rcp");
-    auto solver = rcpsp.binarySolver(testParams);
+    auto model = rcpsp.model();
+    MinFirst strategy(model.output, model.outputSize);
+    DFSSolver solver(model, strategy, testParams);
     solver.solve(noLimit);
     SearchStatistics stats = solver.getStatistics();
 

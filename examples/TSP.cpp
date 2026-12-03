@@ -59,31 +59,30 @@ public:
 
 
     /**
-     * @brief Get a solver for the TSP instance
-     * @param params Device parameters
-     * @return The solver
+     * @brief Get a model for the TSP instance
      */
-    auto solver(IsDeviceParams auto params) const {
-        Model<
+    auto model() const {
+        Constraints<
             AllDifferentFWC<IntBitsetPtr>,
             Circuit<IntBitsetPtr>,
             Element1D<IntBitset, IntInterval>,
             Sum<IntIntervalPtr, IntInterval>
-        > model;
+        > constraints;
 
-        IntBitsetPtr succ(model, n, n);
-        model.constraint(AllDifferentFWC(model, succ, n));
-        model.constraint(Circuit(model, succ, n));
-        IntIntervalPtr cost(model, n);
+        Allocator allocator;
+        IntBitsetPtr succ(allocator, n, n);
+        constraints.add(AllDifferentFWC(allocator, succ, n));
+        constraints.add(Circuit(allocator, succ, n));
+
+        IntIntervalPtr cost(allocator, n);
         for (uint32_t i = 0; i < n; i++) {
-            Ptr<int32_t> distancesPtr(model, span(distances.data() + i * n, n));
-            model.constraint(Element1D(model, distancesPtr, n, succ[i], cost[i]));
+            Ptr<int32_t> distancesPtr(allocator, span(distances.data() + i * n, n));
+            constraints.add(Element1D(allocator, distancesPtr, n, succ[i], cost[i]));
         }
-        IntInterval objective(model);
-        model.constraint(Sum(model, cost, n, objective));
 
-        FirstFail strategy(succ, n);
-        return EPSSolver(model, Minimization(objective), succ, n, strategy, params, 0.3f, 10000);
+        IntInterval objective(allocator);
+        constraints.add(Sum(allocator, cost, n, objective));
+        return Model(allocator, constraints, Minimization(objective), succ, n);
     }
 
 
@@ -101,8 +100,10 @@ int main(int argc, char const* const* argv) {
     }
 
     TSP tsp(argv[1]);
+    auto model = tsp.model();
+    FirstFail strategy(model.output, model.outputSize);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    auto solver = tsp.solver(params);
+    EPSSolver solver(model, strategy, params, 0.3f, 10000);
     solver.solve(noLimit);
 
     cout << solver.getStatistics() << endl;

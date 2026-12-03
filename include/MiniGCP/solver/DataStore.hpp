@@ -8,7 +8,6 @@
 #include <optional>
 #include <stdexcept>
 #include "sycl/sycl.hpp"
-#include "MiniGCP/Model.hpp"
 #include "MiniGCP/search/Decision.hpp"
 #include "MiniGCP/search/SearchLimit.hpp"
 #include "MiniGCP/search/SearchStatistics.hpp"

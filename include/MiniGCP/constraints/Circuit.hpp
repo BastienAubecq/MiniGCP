@@ -2,7 +2,7 @@
 #define MINIGCP_CIRCUIT
 
 #include <utility>
-#include "MiniGCP/Allocator.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/utils.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntVar.hpp"

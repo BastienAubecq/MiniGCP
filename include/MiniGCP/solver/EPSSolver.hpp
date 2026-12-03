@@ -11,14 +11,14 @@ namespace cp {
      * @param subproblemDepth Proportion of the variables that are fixed at the root of the subproblems
      * @param batchSize Number of subproblems solved per kernel launch
      */
-    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraints>
-    class EPSSolver : public Solver<Objective, Output, Strategy, DeviceParams, Constraints...> {
+    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraint>
+    class EPSSolver : public Solver<Objective, Output, Strategy, DeviceParams, Constraint...> {
     public:
         EPSSolver(
-            Model<Constraints...> model, Objective objective, Output output, uint32_t outputSize, Strategy strategy, DeviceParams params,
+            Model<Objective, Output, Constraint...> model, Strategy strategy, DeviceParams params,
             float subproblemDepth, uint32_t batchSize
         ) :
-            Solver<Objective, Output, Strategy, DeviceParams, Constraints...>(model, objective, output, outputSize, strategy, params), batchSize(batchSize) {
+            Solver<Objective, Output, Strategy, DeviceParams, Constraint...>(model, strategy, params), batchSize(batchSize) {
             subproblems = sycl::malloc_device<DataWord>(this->solver.data.getSaveSize() * batchSize * 2, this->queue);
             if (params.nGroups <= 1) throw std::invalid_argument("EPSSolver must use multiple groups of threads");
             if (subproblemDepth < 0 || subproblemDepth > 1) throw std::invalid_argument("Subproblem depth must be between 0 and 1");
@@ -27,8 +27,8 @@ namespace cp {
 
             // Find subproblem size
             float size = 0;
-            for (uint32_t i = 0; i < outputSize; i++) {
-                size += std::log(output[model, i][model].size());
+            for (uint32_t i = 0; i < model.outputSize; i++) {
+                size += std::log(model.output[model.allocator, i][model.allocator].size());
             }
             subproblemSize = size * (1 - subproblemDepth);
         }

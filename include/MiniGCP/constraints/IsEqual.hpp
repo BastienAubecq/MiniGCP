@@ -1,7 +1,6 @@
 #ifndef MINIGCP_IS_EQUAL
 #define MINIGCP_IS_EQUAL
 
-#include "MiniGCP/Model.hpp"
 #include "MiniGCP/state/Bool.hpp"
 #include "MiniGCP/state/Const.hpp"
 #include "MiniGCP/state/IntVar.hpp"
@@ -53,13 +52,6 @@ namespace cp {
         [[no_unique_address]] Y y;
         [[no_unique_address]] R r;
     };
-
-    template<Constraint... Constraints, IntVar X, IntVar Y>
-    inline Bool isEqual(Model<Constraints...>& model, X x, Y y) {
-        Bool r(model);
-        model.constraint(IsEqual(x, y, r));
-        return r;
-    }
 
 
     template<IntVar X, IntVar Y>

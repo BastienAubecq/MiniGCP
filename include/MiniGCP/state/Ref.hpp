@@ -2,7 +2,7 @@
 #define MINIGCP_VALUE
 
 #include <cstdint>
-#include "MiniGCP/Allocator.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/Scope.hpp"
 

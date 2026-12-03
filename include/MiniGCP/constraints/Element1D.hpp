@@ -1,7 +1,7 @@
 #ifndef MINIGCP_ELEMENT_1D
 #define MINIGCP_ELEMENT_1D
 
-#include "MiniGCP/Model.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntInterval.hpp"
 #include "MiniGCP/state/IntVar.hpp"
@@ -68,21 +68,6 @@ namespace cp {
         Ref<uint32_t, Scope::state> min; // Index of the index of the minimum feasible value in t
         Ref<uint32_t, Scope::state> max; // Index of the index of the maximum feasible value in t
     };
-
-
-    /**
-     * @brief Add a 1D element constraint to a model and return its result
-     * @param model The model
-     * @param t Array of values
-     * @param y Index variable
-     * @return The result
-     */
-    template<IntVar Y, Constraint... Constraints>
-    inline IntInterval element1D(Model<Constraints...>& model, Ptr<int32_t, Scope::global> t, uint32_t n, Y y) {
-        IntInterval z(model);
-        model.constraint(Element1D(model, t, n, y, z));
-        return z;
-    }
 
 }
 

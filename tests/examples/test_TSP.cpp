@@ -27,7 +27,9 @@ static void requireFeasible(TSP const& tsp, int32_t objective, std::span<int32_t
 TEST_CASE("TSP feasible", "[TSP][example]") {
     for (uint32_t n = 10; n <= 50; n += 10) {
         TSP tsp(n, 100);
-        auto solver = tsp.solver(testParams);
+        auto model = tsp.model();
+        FirstFail strategy(model.output, model.outputSize);
+        DFSSolver solver(model, strategy, testParams);
         solver.solve([](SearchStatistics stats) { return stats.nSolutions > 0 && stats.nNodes >= 1000; });
 
         REQUIRE(solver.getStatistics().nSolutions > 0);
@@ -37,7 +39,9 @@ TEST_CASE("TSP feasible", "[TSP][example]") {
 
 TEST_CASE("TSP statistics", "[TSP][example]") {
     TSP tsp("../../data/TSP/tsp_15.txt");
-    auto solver = tsp.solver(testParams);
+    auto model = tsp.model();
+    FirstFail strategy(model.output, model.outputSize);
+    DFSSolver solver(model, strategy, testParams);
     solver.solve(noLimit);
     SearchStatistics stats = solver.getStatistics();
 

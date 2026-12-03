@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 #include <algorithm>
-#include "MiniGCP/Allocator.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/Const.hpp"
 #include "MiniGCP/state/Scope.hpp"

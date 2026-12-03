@@ -2,7 +2,7 @@
 #define MINIGCP_SUM
 
 #include <utility>
-#include "MiniGCP/Model.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/utils.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntInterval.hpp"

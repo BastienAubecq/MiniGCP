@@ -1,7 +1,6 @@
 #ifndef MINIGCP_IS_LESS
 #define MINIGCP_IS_LESS
 
-#include "MiniGCP/Model.hpp"
 #include "MiniGCP/state/Add.hpp"
 #include "MiniGCP/state/Bool.hpp"
 #include "MiniGCP/state/Const.hpp"
@@ -43,13 +42,6 @@ namespace cp {
         [[no_unique_address]] R r;
     };
 
-    template<Constraint... Constraints, IntVar X, IntVar Y>
-    inline Bool isLess(Model<Constraints...>& model, X x, Y y) {
-        Bool r(model);
-        model.constraint(IsLess(x, y, r));
-        return r;
-    }
-
 
     template<IntVar X, IntVar Y>
     class Less : public IsLess<X, Y, Const<Lit<1>>> {
@@ -73,13 +65,6 @@ namespace cp {
     public:
         IsLessOrEqual(X x, Y y, R r) : IsLess<X, Add<Y, Lit<1>>, R>(x, Add(y, Lit<1>()), r) {}
     };
-
-    template<Constraint... Constraints, IntVar X, IntVar Y>
-    inline Bool isLessOrEqual(Model<Constraints...>& model, X x, Y y) {
-        Bool r(model);
-        model.constraint(IsLessOrEqual(x, y, r));
-        return r;
-    }
 
 
     template<IntVar X, IntVar Y>

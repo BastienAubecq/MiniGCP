@@ -5,7 +5,7 @@
 #include <optional>
 #include <concepts>
 #include "sycl/sycl.hpp"
-#include "MiniGCP/Allocator.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/DomainChange.hpp"
 

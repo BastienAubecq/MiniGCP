@@ -3,7 +3,7 @@
 
 #include <utility>
 #include <span>
-#include "MiniGCP/Allocator.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/utils.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 #include "MiniGCP/state/Ptr.hpp"

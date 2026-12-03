@@ -2,7 +2,7 @@
 #define MINIGCP_NEG
 
 #include <functional>
-#include "MiniGCP/Allocator.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/Add.hpp"
 #include "MiniGCP/state/Const.hpp"

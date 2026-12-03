@@ -1,7 +1,6 @@
 #ifndef MINIGCP_IS_OR
 #define MINIGCP_IS_OR
 
-#include "MiniGCP/Model.hpp"
 #include "MiniGCP/state/Bool.hpp"
 #include "MiniGCP/state/Const.hpp"
 #include "MiniGCP/state/IntVar.hpp"
@@ -51,13 +50,6 @@ namespace cp {
         [[no_unique_address]] R r;
     };
 
-    template<Constraint... Constraints, IntVar X, IntVar Y>
-    inline Bool isOr(Model<Constraints...>& model, X x, Y y) {
-        Bool r(model);
-        model.constraint(IsOr(x, y, r));
-        return r;
-    }
-
     
     template<IntVar X, IntVar Y>
     class Nor : public IsOr<X, Y, Const<Lit<0>>> {
@@ -87,13 +79,6 @@ namespace cp {
     public:
         IsAnd(X x, Y y, R r) : IsOr<Not<X>, Not<Y>, Not<R>>(~x, ~y, ~r) {}
     };
-
-    template<Constraint... Constraints, IntVar X, IntVar Y>
-    inline Bool isAnd(Model<Constraints...>& model, X x, Y y) {
-        Bool r(model);
-        model.constraint(IsAnd(x, y, r));
-        return r;
-    }
 
     
     template<IntVar X, IntVar Y>

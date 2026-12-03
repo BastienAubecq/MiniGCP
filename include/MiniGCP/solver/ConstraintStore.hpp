@@ -13,27 +13,27 @@ namespace cp {
 
     /**
      * @brief Device-side constraints
-     * @tparam Constraints Types of constraints in the constraint store.
+     * @tparam Constraint Types of constraints in the constraint store.
      */
-    template<Constraint... Constraints>
+    template<Constraint... Constraint>
     class ConstraintStore {
     public:
-        ConstraintStore(sycl::queue& queue, std::span<Constraints const>... constraints) :
-            constraints(sycl::malloc_device<Constraints>(constraints.size(), queue)...),
+        ConstraintStore(sycl::queue& queue, std::span<Constraint const>... constraints) :
+            constraints(sycl::malloc_device<Constraint>(constraints.size(), queue)...),
             sizes{static_cast<uint32_t>(constraints.size())...} {
-            (queue.memcpy(std::get<Constraints*>(this->constraints), constraints.data(), constraints.size() * sizeof(Constraints)), ...);
+            (queue.memcpy(std::get<Constraint*>(this->constraints), constraints.data(), constraints.size() * sizeof(Constraint)), ...);
             queue.wait();
         }
 
-        ConstraintStore(sycl::queue& queue, std::tuple<std::span<Constraints const>...> constraints) :
-            ConstraintStore(queue, std::get<std::span<Constraints const>>(constraints)...) {}
+        ConstraintStore(sycl::queue& queue, std::tuple<std::span<Constraint const>...> constraints) :
+            ConstraintStore(queue, std::get<std::span<Constraint const>>(constraints)...) {}
 
         void destroy(sycl::queue& queue) const {
-            (sycl::free(std::get<Constraints*>(constraints), queue), ...);
+            (sycl::free(std::get<Constraint*>(constraints), queue), ...);
         }
 
         void invalidate() {
-            ((std::get<Constraints*>(constraints) = nullptr), ...);
+            ((std::get<Constraint*>(constraints) = nullptr), ...);
         }
 
 
@@ -60,8 +60,8 @@ namespace cp {
 
 
     private:
-        std::tuple<Constraints*...> constraints;
-        std::array<uint32_t, sizeof...(Constraints)> sizes;
+        std::tuple<Constraint*...> constraints;
+        std::array<uint32_t, sizeof...(Constraint)> sizes;
 
         /**
          * @brief Propagate all constraints starting from list `i`
@@ -70,12 +70,12 @@ namespace cp {
          */
         template<int i = 0>
         DomainChange propagate(Context ctx) const {
-            if constexpr (i == sizeof...(Constraints)) {
+            if constexpr (i == sizeof...(Constraint)) {
                 return DomainChange::none;
             }
             else {
                 DomainChange change = DomainChange::none;
-                if constexpr (std::tuple_element_t<i, std::tuple<Constraints...>>::parallel) {
+                if constexpr (std::tuple_element_t<i, std::tuple<Constraint...>>::parallel) {
                     // Propagate each constraint in parallel with a group of threads
                     for (uint32_t j = 0; j < std::get<i>(sizes); j++) {
                         auto constraint = std::get<i>(constraints)[j];

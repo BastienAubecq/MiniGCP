@@ -1,4 +1,4 @@
-#include "MiniGCP/Model.hpp"
+#include "MiniGCP/model/Model.hpp"
 #include "MiniGCP/utils.hpp"
 #include "MiniGCP/constraints/AllDifferentFWC.hpp"
 #include "MiniGCP/constraints/Circuit.hpp"

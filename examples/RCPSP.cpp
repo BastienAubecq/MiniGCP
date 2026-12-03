@@ -101,43 +101,40 @@ public:
 
 
     /**
-     * @brief Get a solver for the RCPSP instance
-     * @param params Device parameters
-     * @return The solver 
+     * @brief Get a model for the RCPSP instance
      */
-    auto solver(IsDeviceParams auto params) const {
-        Model<
+    auto model() const {
+        Constraints<
             LessOrEqual<Add<IntInterval, int32_t>, IntInterval>,
             Cumulative<IntIntervalPtr, Ptr<int32_t>, Ptr<int32_t>>,
             Maximum<AddVec<IntIntervalPtr, Ptr<int32_t>>, IntInterval>
-        > model;
+        > constraints;
 
+        Allocator allocator;
         int32_t horizon = accumulate(durations.begin(), durations.end(), 0);
-        IntIntervalPtr start(model, 0, horizon, nActivities);
-        for (uint32_t i = 0; i < pred.size(); i++) {
-            model.constraint(start[pred[i]] + durations[pred[i]] <= start[succ[i]]);
-        }
-        Ptr<int32_t> durationsPtr(model, span(durations.data(), nActivities));
-        for (uint32_t r = 0; r < nResources; r++) {
-            Ptr<int32_t> consumptionsPtr(model, span(consumptions.data() + r * nActivities, nActivities));
-            model.constraint(Cumulative(model, start, durationsPtr, consumptionsPtr, nActivities, capacities[r]));
-        }
-        IntInterval objective(model);
-        model.constraint(Maximum(model, start + durationsPtr, nActivities, objective));
+        IntIntervalPtr start(allocator, 0, horizon, nActivities);
 
-        MinFirst strategy(start, nActivities);
-        return EPSSolver(model, Minimization(objective), start, nActivities, strategy, params, 0.2f, 10000);
+        for (uint32_t i = 0; i < pred.size(); i++) {
+            constraints.add(start[pred[i]] + durations[pred[i]] <= start[succ[i]]);
+        }
+        Ptr<int32_t> durationsPtr(allocator, span(durations.data(), nActivities));
+        for (uint32_t r = 0; r < nResources; r++) {
+            Ptr<int32_t> consumptionsPtr(allocator, span(consumptions.data() + r * nActivities, nActivities));
+            constraints.add(Cumulative(allocator, start, durationsPtr, consumptionsPtr, nActivities, capacities[r]));
+        }
+
+        IntInterval objective(allocator);
+        constraints.add(Maximum(allocator, start + durationsPtr, nActivities, objective));
+        return Model(allocator, constraints, Minimization(objective), start, nActivities);
     }
 
 
     /**
-     * @brief Get a solver for the RCPSP instance.
+     * @brief Get a model for the RCPSP instance.
      * The problem is decomposed into binary constraints.
-     * @param params Device parameters
-     * @return The solver 
      */
-    auto binarySolver(IsDeviceParams auto params) const {
-        Model<
+    auto binaryModel() const {
+        Constraints<
             LessOrEqual<Add<IntInterval, int32_t>, IntInterval>,
             IsLessOrEqual<IntInterval, Const<int32_t>, Bool>,
             IsLess<Const<int32_t>, IntInterval, Bool>,
@@ -145,37 +142,41 @@ public:
             SumSeq<MulVec<BoolPtr, Ptr<int32_t>>, IntInterval>,
             LessOrEqual<IntInterval, Const<int32_t>>,
             Maximum<AddVec<IntIntervalPtr, Ptr<int32_t>>, IntInterval>
-        > model;
+        > constraints;
 
+        Allocator allocator;
         int32_t horizon = accumulate(durations.begin(), durations.end(), 0);
-        Ptr<int32_t> durationsPtr(model, span(durations.data(), nActivities));
+        IntIntervalPtr start(allocator, 0, horizon, nActivities);
+
+        for (uint32_t i = 0; i < pred.size(); i++) {
+            constraints.add(start[pred[i]] + durations[pred[i]] <= start[succ[i]]);
+        }
+
+        Ptr<int32_t> durationsPtr(allocator, span(durations.data(), nActivities));
         vector<Ptr<int32_t>> consumptionsPtrs;
         for (int32_t i = 0; i < nResources; i++) {
-            consumptionsPtrs.push_back(Ptr(model, span(consumptions.data() + i * nActivities, nActivities)));
+            consumptionsPtrs.push_back(Ptr(allocator, span(consumptions.data() + i * nActivities, nActivities)));
         }
 
-        IntIntervalPtr start(model, 0, horizon, nActivities);
-        for (uint32_t i = 0; i < pred.size(); i++) {
-            model.constraint(start[pred[i]] + durations[pred[i]] <= start[succ[i]]);
-        }
         for (int32_t t = 0; t < horizon; t++) {
-            BoolPtr overlap(model, nActivities);
+            BoolPtr overlap(allocator, nActivities);
             for (int32_t i = 0; i < nActivities; i++) {
-                Bool first = isLessOrEqual(model, start[i], Const(t));
-                Bool second = isLess(model, Const(t - durations[i]), start[i]);
-                model.constraint(IsAnd(first, second, overlap[i]));
+                Bool first(allocator);
+                constraints.add(IsLessOrEqual(start[i], Const(t), first));
+                Bool second(allocator);
+                constraints.add(IsLess(Const(t - durations[i]), start[i], second));
+                constraints.add(IsAnd(first, second, overlap[i]));
             }
             for (int32_t r = 0; r < nResources; r++) {
-                IntInterval usage(model);
-                model.constraint(SumSeq(model, overlap * consumptionsPtrs[r], nActivities, usage));
-                model.constraint(usage <= Const(capacities[r]));
+                IntInterval usage(allocator);
+                constraints.add(SumSeq(allocator, overlap * consumptionsPtrs[r], nActivities, usage));
+                constraints.add(usage <= Const(capacities[r]));
             }
         }
-        IntInterval objective(model);
-        model.constraint(Maximum(model, start + durationsPtr, nActivities, objective));
 
-        MinFirst strategy(start, nActivities);
-        return EPSSolver(model, Minimization(objective), start, nActivities, strategy, params, 0.2f, 10000);
+        IntInterval objective(allocator);
+        constraints.add(Maximum(allocator, start + durationsPtr, nActivities, objective));
+        return Model(allocator, constraints, Minimization(objective), start, nActivities);
     }
 
 
@@ -193,8 +194,10 @@ int main(int argc, char const* const* argv) {
     }
 
     RCPSP rcpsp(argv[1]);
+    auto model = rcpsp.model();
+    FirstFail strategy(start, nActivities);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    auto solver = rcpsp.solver(params);
+    EPSSolver solver(model, strategy, params, 0.2f, 10000);
     solver.solve(noLimit);
 
     cout << solver.getStatistics() << endl;

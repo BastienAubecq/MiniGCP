@@ -5,7 +5,7 @@
 #include <limits>
 #include <optional>
 #include "sycl/sycl.hpp"
-#include "MiniGCP/Allocator.hpp"
+#include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/utils.hpp"
 #include "MiniGCP/search/FixRemove.hpp"
 #include "MiniGCP/solver/Context.hpp"

@@ -5,7 +5,7 @@
 #include <optional>
 #include <utility>
 #include "sycl/sycl.hpp"
-#include "MiniGCP/Model.hpp"
+#include "MiniGCP/model/Model.hpp"
 #include "MiniGCP/constraints/Constraint.hpp"
 #include "MiniGCP/search/SearchLimit.hpp"
 #include "MiniGCP/search/SearchStatistics.hpp"
@@ -22,20 +22,20 @@ namespace cp {
     /**
      * @brief Device-side solver
      */
-    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraints>
+    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraint>
     class DeviceSolver {
     public:
         Objective objective;
         Strategy strategy;
         DataStore<DecisionOf<Strategy>, Output, DeviceParams::localLocal, DeviceParams::localState> data;
-        ConstraintStore<Constraints...> constraints;
+        ConstraintStore<Constraint...> constraints;
         SearchStatistics* statistics;
         bool firstSearch = true;
 
-        DeviceSolver(sycl::queue& queue, Model<Constraints...>& model, Objective objective, Output output, uint32_t outputSize, Strategy strategy, uint32_t nGroups) :
-            objective(objective), strategy(strategy),
-            data(queue, model.getData(), model.getTemporarySize(), output, outputSize, nGroups, strategy.maxDepth()),
-            constraints(queue, model.getConstraints()) {
+        DeviceSolver(sycl::queue& queue, Model<Objective, Output, Constraint...>& model, Strategy strategy, uint32_t nGroups) :
+            objective(model.objective), strategy(strategy),
+            data(queue, model.allocator.getData(), model.allocator.getTemporarySize(), model.output, model.outputSize, nGroups, strategy.maxDepth()),
+            constraints(queue, model.constraints.get()) {
             statistics = sycl::malloc_device<SearchStatistics>(1, queue);
             SearchStatistics stats;
             queue.memcpy(statistics, &stats, sizeof(SearchStatistics)).wait();
@@ -120,14 +120,14 @@ namespace cp {
     /**
      * @brief CP solver base class
      */
-    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraints>
+    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraint>
     class Solver {
     public:
-        Solver(Model<Constraints...>& model, Objective objective, Output output, uint32_t outputSize, Strategy strategy, DeviceParams params) :
+        Solver(Model<Objective, Output, Constraint...>& model, Strategy strategy, DeviceParams params) :
             queue(params.selector, sycl::property_list()),
             params(params),
-            solver(queue, model, objective, output, outputSize, strategy, params.nGroups),
-            solution(outputSize) {}
+            solver(queue, model, strategy, params.nGroups),
+            solution(model.outputSize) {}
 
         ~Solver() {
             solver.destroy(queue);
@@ -163,7 +163,7 @@ namespace cp {
     protected:
         sycl::queue queue;
         DeviceParams params;
-        DeviceSolver<Objective, Output, Strategy, DeviceParams, Constraints...> solver;
+        DeviceSolver<Objective, Output, Strategy, DeviceParams, Constraint...> solver;
         SearchStatistics statistics;
         std::vector<int32_t> solution;
 
