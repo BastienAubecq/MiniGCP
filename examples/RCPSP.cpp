@@ -195,7 +195,7 @@ int main(int argc, char const* const* argv) {
 
     RCPSP rcpsp(argv[1]);
     auto model = rcpsp.model();
-    FirstFail strategy(start, nActivities);
+    FirstFail strategy(model.output, model.outputSize);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
     EPSSolver solver(model, strategy, params, 0.2f, 10000);
     solver.solve(noLimit);
