@@ -86,13 +86,36 @@ namespace cp {
 
 
     inline std::ostream& operator<<(std::ostream& stream, SearchStatistics const& stats) {
-        return stream << 
-            "Solutions: " << stats.nSolutions <<
-            "\nNodes: " << stats.nNodes <<
-            "\nFailures: " << stats.nFailures <<
-            "\nSubproblems: " << stats.nSubproblems <<
-            "\nObjective: " << stats.objective <<
-            "\nCompleted: " << stats.completed;
+        stream << 
+            stats.nNodes << " nodes, " <<
+            stats.nSolutions << " solutions, " <<
+            stats.nFailures << " failures, " <<
+            stats.nSubproblems << " subproblems, "
+            "objective = " << stats.objective;
+        if (stats.completed) stream << ", completed";
+        return stream;
+    }
+
+    inline SearchStatistics operator+(SearchStatistics stats1, SearchStatistics stats2) {
+        return SearchStatistics(
+            stats1.nNodes + stats2.nNodes,
+            stats1.nSolutions + stats2.nSolutions,
+            stats1.nFailures + stats2.nFailures,
+            stats1.nSubproblems + stats2.nSubproblems,
+            stats1.objective + stats2.objective,
+            stats1.completed || stats2.completed
+        );
+    }
+
+    inline SearchStatistics operator-(SearchStatistics stats1, SearchStatistics stats2) {
+        return SearchStatistics(
+            stats1.nNodes - stats2.nNodes,
+            stats1.nSolutions - stats2.nSolutions,
+            stats1.nFailures - stats2.nFailures,
+            stats1.nSubproblems - stats2.nSubproblems,
+            stats1.objective - stats2.objective,
+            stats2.completed && !stats1.completed
+        );
     }
 
 }

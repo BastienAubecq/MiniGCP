@@ -22,9 +22,9 @@ static void requireFeasible(uint32_t n, span<int32_t const> solution) {
 TEST_CASE("NQueens feasible", "[NQueens][example]") {
     for (uint32_t n = 10; n <= 50; n += 10) {
         auto model = getNQueensModel(n);
-        FirstFail strategy(model.output, model.outputSize);
+        FirstFail strategy(model.variables, model.n);
         DFSSolver solver(model, strategy, testParams);
-        solver.solve(firstSolution);
+        solver.solve(solutionLimit(1), noLimit);
 
         REQUIRE(solver.getStatistics().nSolutions == 1);
         requireFeasible(n, solver.getSolution());
@@ -33,9 +33,9 @@ TEST_CASE("NQueens feasible", "[NQueens][example]") {
 
 TEST_CASE("NQueens statistics", "[NQueens][example]") {
     auto model = getNQueensModel(12);
-    FirstFail strategy(model.output, model.outputSize);
+    FirstFail strategy(model.variables, model.n);
     DFSSolver solver(model, strategy, testParams);
-    solver.solve(noLimit);
+    solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 14200);
@@ -49,10 +49,9 @@ TEST_CASE("NQueens statistics", "[NQueens][example]") {
 TEST_CASE("NQueens_binary feasible", "[NQueens_binary][example]") {
     for (uint32_t n = 10; n <= 50; n += 10) {
         auto model = getNQueensBinaryModel(n);
-        FirstFail strategy(model.output, model.outputSize);
+        FirstFail strategy(model.variables, model.n);
         DFSSolver solver(model, strategy, testParams);
-        solver.solve(firstSolution);
-        solver.solve(firstSolution);
+        solver.solve(solutionLimit(1), noLimit);
 
         REQUIRE(solver.getStatistics().nSolutions == 1);
         requireFeasible(n, solver.getSolution());
@@ -61,9 +60,9 @@ TEST_CASE("NQueens_binary feasible", "[NQueens_binary][example]") {
 
 TEST_CASE("NQueens_binary statistics", "[NQueens_binary][example]") {
     auto model = getNQueensBinaryModel(12);
-    FirstFail strategy(model.output, model.outputSize);
+    FirstFail strategy(model.variables, model.n);
     DFSSolver solver(model, strategy, testParams);
-    solver.solve(noLimit);
+    solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 14200);

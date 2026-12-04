@@ -59,12 +59,11 @@ int main(int argc, char const* const* argv) {
     uint32_t n = std::stoi(argv[1]);
     uint32_t limit = argc == 3 ? std::stoi(argv[2]) : UINT32_MAX;
     auto model = getNQueensModel(n);
-    FirstFail strategy(model.output, model.outputSize);
+    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 0.2f, 10000);
-    solver.solve([=](SearchStatistics stats) { return stats.nSolutions >= limit; });
+    EPSSolver solver(model, strategy, params, 0.3f, 10000);
+    solver.solve(solutionLimit(limit), noLimit);
 
-    cout << solver.getStatistics() << endl;
     for (int32_t s : solver.getSolution()) {
         cout << s << " ";
     }

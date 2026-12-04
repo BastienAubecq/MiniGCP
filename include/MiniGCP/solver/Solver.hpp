@@ -29,14 +29,14 @@ namespace cp {
         Strategy strategy;
         DataStore<DecisionOf<Strategy>, Output, DeviceParams::localLocal, DeviceParams::localState> data;
         ConstraintStore<Constraint...> constraints;
-        SearchStatistics* statistics;
+        SearchStatistics* statistics; // current stats, previous stats
         bool firstSearch = true;
 
         DeviceSolver(sycl::queue& queue, Model<Objective, Output, Constraint...>& model, Strategy strategy, uint32_t nGroups) :
             objective(model.objective), strategy(strategy),
-            data(queue, model.allocator.getData(), model.allocator.getTemporarySize(), model.output, model.outputSize, nGroups, strategy.maxDepth()),
+            data(queue, model.allocator.getData(), model.allocator.getTemporarySize(), model.variables, model.n, nGroups, strategy.maxDepth()),
             constraints(queue, model.constraints.get()) {
-            statistics = sycl::malloc_device<SearchStatistics>(1, queue);
+            statistics = sycl::malloc_device<SearchStatistics>(2, queue);
             SearchStatistics stats;
             queue.memcpy(statistics, &stats, sizeof(SearchStatistics)).wait();
         }
@@ -127,7 +127,7 @@ namespace cp {
             queue(params.selector, sycl::property_list()),
             params(params),
             solver(queue, model, strategy, params.nGroups),
-            solution(model.outputSize) {}
+            solution(model.n) {}
 
         ~Solver() {
             solver.destroy(queue);
@@ -174,8 +174,9 @@ namespace cp {
         template<typename Kernel>
         void parallelFor(Kernel kernel) {
             if (statistics.completed) return;
-            auto solver = this->solver;
+            queue.memcpy(solver.statistics + 1, solver.statistics, sizeof(SearchStatistics)).wait();
 
+            auto solver = this->solver;
             queue.submit([&](sycl::handler& handler) {
                 auto local = solver.data.getLocalMemory(handler);
                 sycl::stream error(8192, 1024, handler);

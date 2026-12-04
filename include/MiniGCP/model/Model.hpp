@@ -11,14 +11,14 @@ namespace cp {
     /**
      * @brief Constraint programming model
      */
-    template<Objective Objective, IntVarPtr Output, Constraint... Constraint>
+    template<Objective Objective, IntVarPtr Variables, Constraint... Constraint>
     class Model {
     public:
         Allocator allocator;
         Constraints<Constraint...> constraints;
         Objective objective;
-        Output output;
-        uint32_t outputSize;
+        Variables variables; // Decision variables
+        uint32_t n; // Number of decision variables
     };
 
 }

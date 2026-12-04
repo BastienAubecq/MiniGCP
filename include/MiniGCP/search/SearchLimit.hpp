@@ -19,18 +19,31 @@ namespace cp {
 
 
     /**
-     * @brief Limit : fully explore the search tree
+     * @brief Search limit : fully explore the search tree
      */
     inline auto noLimit = [](SearchStatistics) {
         return false;
     };
 
+
     /**
-     * @brief Limit : stop when the first solution is found
+     * @brief Search limit : stop after n nodes
      */
-    inline auto firstSolution = [](SearchStatistics stats) {
-        return stats.nSolutions > 0;
-    };
+    inline auto nodeLimit(uint32_t n) {
+        return [=](SearchStatistics stats) {
+            return stats.nNodes >= n;
+        };
+    }
+
+
+    /**
+     * @brief Search limit : stop after n solutions
+     */
+    inline auto solutionLimit(uint32_t n) {
+        return [=](SearchStatistics stats) {
+            return stats.nSolutions >= n;
+        };
+    }
 
 }
 
