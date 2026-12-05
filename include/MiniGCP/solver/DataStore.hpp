@@ -107,22 +107,14 @@ namespace cp {
         }
 
         /**
-         * @brief Check whether any group of threads is solving a problem
+         * @brief Check whether a group of threads is solving a problem
          * @param queue SYCL queue
-         * @param nGroups Number of groups
+         * @param i Index of the group
          */
-        bool isSolving(sycl::queue& queue, size_t nGroups) const {
-            uint32_t* topsArr = new uint32_t[nGroups];
-            queue.memcpy(topsArr, tops, nGroups * sizeof(uint32_t)).wait();
-            bool solving = false;
-            for (size_t i = 0; i < nGroups; i++) {
-                if (topsArr[i] != 0) {
-                    solving = true;
-                    break;
-                }
-            }
-            delete[] topsArr;
-            return solving;
+        bool isSolving(sycl::queue& queue, uint32_t i) const {
+            uint32_t top;
+            queue.memcpy(&top, tops + i, sizeof(uint32_t)).wait();
+            return top != 0;
         }
 
 

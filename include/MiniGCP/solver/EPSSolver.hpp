@@ -22,8 +22,6 @@ namespace cp {
             subproblems = sycl::malloc_device<DataWord>(this->solver.data.getSaveSize() * batchSize * 2, this->queue);
             if (params.nGroups <= 1) throw std::invalid_argument("EPSSolver must use multiple groups of threads");
             if (subproblemDepth < 0 || subproblemDepth > 1) throw std::invalid_argument("Subproblem depth must be between 0 and 1");
-            nSubproblems = sycl::malloc_device<int32_t>(2, this->queue);
-            this->queue.memset(nSubproblems, 0, 2 * sizeof(int32_t)).wait();
 
             // Find subproblem size
             float size = 0;
@@ -35,16 +33,13 @@ namespace cp {
 
         ~EPSSolver() {
             sycl::free(subproblems, this->queue);
-            sycl::free(nSubproblems, this->queue);
         }
 
         EPSSolver(EPSSolver&& other) :
             subproblemSize(other.subproblemSize),
             batchSize(other.batchSize),
-            subproblems(other.subproblems),
-            nSubproblems(other.nSubproblems) {
+            subproblems(other.subproblems) {
             other.subproblems = nullptr;
-            other.nSubproblems = nullptr;
         }
 
 
@@ -57,30 +52,30 @@ namespace cp {
             uint32_t subproblemSize = this->subproblemSize;
             uint32_t batchSize = this->batchSize;
             DataWord* subproblems = this->subproblems;
-            int32_t* nSubproblems = this->nSubproblems;
-            uint8_t leaderIndex = this->leaderIndex;
             std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
             //uint32_t* test = sycl::malloc_device<uint32_t>(this->params.nGroups, this->queue);
             //uint32_t* testArr = new uint32_t[this->params.nGroups];
 
             while (!this->statistics.completed && !searchLimit(this->statistics)) {
-                //std::cerr << "Solve batch" << std::endl;
                 //this->queue.memset(test, 0, this->params.nGroups * sizeof(uint32_t)).wait();
 
                 this->parallelFor([=](Context ctx, auto solver) {
+                    uint32_t prevGenerated = solver.statistics[1].nGeneratedSubproblems;
+                    uint32_t prevAssigned = solver.statistics[1].nAssignedSubproblems;
+                    uint32_t assignmentLimit = std::min(prevGenerated, prevAssigned + batchSize);
+
                     // Leader (group 0) generates subproblems, others solve previous subproblems
                     if (ctx.item.get_group(0) == 0) {
                         if (solver.firstSearch) solver.data.reset(ctx);
                         else if (!solver.data.isSolving(ctx.item.get_group(0))) return;
 
-                        // Generate subproblems
+                        // Generate a batch of subproblems
                         //uint32_t count = 0;
-                        while (nSubproblems[leaderIndex] < batchSize) {
+                        while (solver.statistics->nGeneratedSubproblems < assignmentLimit + batchSize) {
                             // Stop if the limit is reached
-                            bool stop = ctx.item.get_local_id(0) == 0 && (
-                                searchLimit(*solver.statistics) || printLimit(*solver.statistics - solver.statistics[1])
-                            );
+                            bool stop = ctx.item.get_local_id(0) == 0 &&
+                                (searchLimit(*solver.statistics) || printLimit(*solver.statistics - solver.statistics[1]));
                             stop = sycl::group_broadcast(ctx.item.get_group(), stop, 0);
                             if (stop) break;
 
@@ -93,9 +88,10 @@ namespace cp {
 
                             // Save subproblem if small enough
                             if (size < subproblemSize) {
-                                int32_t i = nSubproblems[leaderIndex];
-                                solver.data.save(ctx, subproblems + solver.data.getSaveSize() * (leaderIndex * batchSize + i));
-                                if (ctx.item.get_local_id(0) == 0) nSubproblems[leaderIndex]++;
+                                int32_t i = 0;
+                                if (ctx.item.get_local_id(0) == 0) i = solver.statistics->addGeneratedSubproblem();
+                                i = sycl::group_broadcast(ctx.item.get_group(), i, 0);
+                                solver.data.save(ctx, subproblems + (i % (2 * batchSize)) * solver.data.getSaveSize());
                             }
 
                             //if (size >= subproblemSize) count++;
@@ -106,31 +102,30 @@ namespace cp {
                         //test[ctx.item.get_group(0)] = count;
                     }
                     else {
+                        // Solve a batch of subproblems
                         //uint32_t count = 0;
                         while (true) {
                             // Get next subproblem
                             if (!solver.data.isSolving(ctx.item.get_group(0))) {
                                 int32_t i = 0;
-                                if (ctx.item.get_local_id(0) == 0) {
-                                    sycl::atomic_ref<int32_t, sycl::memory_order::relaxed, sycl::memory_scope::device> s(nSubproblems[1 - leaderIndex]);
-                                    i = s.fetch_sub(1) - 1;
-                                }
+                                if (ctx.item.get_local_id(0) == 0) i = solver.statistics->addAssignedSubproblem();
                                 i = sycl::group_broadcast(ctx.item.get_group(), i, 0);
-                                if (i < 0) {
+                                if (i >= assignmentLimit) {
+                                    if (ctx.item.get_local_id(0) == 0) solver.statistics->removeAssignedSubproblem();
                                     //test[ctx.item.get_group(0)] = count;
                                     return;
                                 }
-                                solver.data.restore(ctx, subproblems + solver.data.getSaveSize() * ((1 - leaderIndex) * batchSize + i));
+                                solver.data.restore(ctx, subproblems + (i % (2 * batchSize)) * solver.data.getSaveSize());
                             }
 
                             // Solve subproblem
                             while (true) {
                                 // Stop if the limit is reached or more subproblems are needed and available
+                                uint32_t nRemaining = assignmentLimit - solver.statistics->nAssignedSubproblems;
+                                uint32_t nAvailable = solver.statistics->nGeneratedSubproblems - assignmentLimit;
                                 bool stop = ctx.item.get_local_id(0) == 0 && (
-                                    searchLimit(*solver.statistics) || printLimit(*solver.statistics - solver.statistics[1]) || (
-                                        nSubproblems[1 - leaderIndex] < 0 && nSubproblems[leaderIndex] > 0 &&
-                                        (nSubproblems[leaderIndex] == batchSize || !solver.data.isSolving(0))
-                                    )
+                                    searchLimit(*solver.statistics) || printLimit(*solver.statistics - solver.statistics[1]) ||
+                                    (nRemaining <= 0 && nAvailable > 0 && (nAvailable == batchSize || !solver.data.isSolving(0)))
                                 );
                                 stop = sycl::group_broadcast(ctx.item.get_group(), stop, 0);
                                 if (stop) {
@@ -141,7 +136,7 @@ namespace cp {
                                 //count++;
                                 if (solver.exploreCurrent(ctx) || solver.moveLeft(ctx)) {
                                     if (solver.moveRight(ctx)) {
-                                        if (ctx.item.get_local_id(0) == 0) solver.statistics->addSubproblem();
+                                        if (ctx.item.get_local_id(0) == 0) solver.statistics->addSolvedSubproblem();
                                         break;
                                     }
                                 }
@@ -157,17 +152,8 @@ namespace cp {
                 //std::cerr << std::endl;
 
                 // Check whether all subproblems have been generated and solved
-                int32_t nSubproblemsArr[2];
-                this->queue.memcpy(nSubproblemsArr, nSubproblems, sizeof(nSubproblemsArr)).wait();
-                //std::cerr << nSubproblemsArr[leaderIndex] << " generated, " << this->statistics.nSubproblems << " solved" << std::endl;
-                if (nSubproblemsArr[leaderIndex] == 0 && !this->solver.data.isSolving(this->queue, this->params.nGroups)) {
+                if (this->statistics.nSolvedSubproblems == this->statistics.nGeneratedSubproblems && !this->solver.data.isSolving(this->queue, 0)) {
                     this->statistics.completed = true;
-                }
-                else if (nSubproblemsArr[1 - leaderIndex] <= 0) {
-                    leaderIndex = 1 - leaderIndex;
-                    this->leaderIndex = leaderIndex;
-                    nSubproblemsArr[leaderIndex] = 0;
-                    this->queue.memcpy(nSubproblems, nSubproblemsArr, sizeof(nSubproblemsArr)).wait();
                 }
 
                 std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
@@ -184,8 +170,6 @@ namespace cp {
         float subproblemSize;
         uint32_t batchSize;
         DataWord* subproblems;
-        int32_t* nSubproblems;
-        uint8_t leaderIndex = 0;
     };
 
 }

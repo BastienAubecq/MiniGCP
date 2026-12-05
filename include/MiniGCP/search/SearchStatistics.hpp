@@ -27,9 +27,19 @@ namespace cp {
         uint32_t nFailures = 0;
 
         /**
+         * @brief Number of subproblems generated
+         */
+        uint32_t nGeneratedSubproblems = 0;
+
+        /**
+         * @brief Number of subproblems assigned
+         */
+        uint32_t nAssignedSubproblems = 0;
+
+        /**
          * @brief Number of subproblems solved
          */
-        uint32_t nSubproblems = 0;
+        uint32_t nSolvedSubproblems = 0;
 
         /**
          * @brief Best objective value found for an optimization problem
@@ -64,10 +74,34 @@ namespace cp {
         }
 
         /**
-         * @brief Increment the subproblem counter
+         * @brief Increment the generated subproblem counter
+         * @return Subproblem index
          */
-        void addSubproblem() {
-            u32_atomic(nSubproblems).fetch_add(1);
+        uint32_t addGeneratedSubproblem() {
+            return u32_atomic(nGeneratedSubproblems).fetch_add(1);
+        }
+
+        /**
+         * @brief Increment the assigned subproblem counter
+         * @return Subproblem index
+         */
+        uint32_t addAssignedSubproblem() {
+            return u32_atomic(nAssignedSubproblems).fetch_add(1);
+        }
+
+        /**
+         * @brief Decrement the assigned subproblem counter
+         */
+        uint32_t removeAssignedSubproblem() {
+            return u32_atomic(nAssignedSubproblems).fetch_sub(1);
+        }
+
+
+        /**
+         * @brief Increment the solved subproblem counter
+         */
+        void addSolvedSubproblem() {
+            u32_atomic(nSolvedSubproblems).fetch_add(1);
         }
         
         /**
@@ -90,8 +124,8 @@ namespace cp {
             stats.nNodes << " nodes, " <<
             stats.nSolutions << " solutions, " <<
             stats.nFailures << " failures, " <<
-            stats.nSubproblems << " subproblems, "
-            "objective = " << stats.objective;
+            stats.nSolvedSubproblems << "/" << stats.nAssignedSubproblems << "/" << stats.nGeneratedSubproblems <<
+            " subproblems, objective = " << stats.objective;
         if (stats.completed) stream << ", completed";
         return stream;
     }
@@ -101,7 +135,9 @@ namespace cp {
             stats1.nNodes + stats2.nNodes,
             stats1.nSolutions + stats2.nSolutions,
             stats1.nFailures + stats2.nFailures,
-            stats1.nSubproblems + stats2.nSubproblems,
+            stats1.nGeneratedSubproblems + stats2.nGeneratedSubproblems,
+            stats1.nAssignedSubproblems + stats2.nAssignedSubproblems,
+            stats1.nSolvedSubproblems + stats2.nSolvedSubproblems,
             stats1.objective + stats2.objective,
             stats1.completed || stats2.completed
         );
@@ -112,7 +148,9 @@ namespace cp {
             stats1.nNodes - stats2.nNodes,
             stats1.nSolutions - stats2.nSolutions,
             stats1.nFailures - stats2.nFailures,
-            stats1.nSubproblems - stats2.nSubproblems,
+            stats1.nGeneratedSubproblems - stats2.nGeneratedSubproblems,
+            stats1.nAssignedSubproblems - stats2.nAssignedSubproblems,
+            stats1.nSolvedSubproblems - stats2.nSolvedSubproblems,
             stats1.objective - stats2.objective,
             stats2.completed && !stats1.completed
         );
