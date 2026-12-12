@@ -41,7 +41,7 @@ TEST_CASE("NQueens statistics", "[NQueens][example]") {
     REQUIRE(stats.nSolutions == 14200);
     REQUIRE(stats.nNodes == 232163);
     REQUIRE(stats.nFailures == 101882);
-    REQUIRE(stats.completed);
+    REQUIRE(stats.stage == 1);
     requireFeasible(12, solver.getSolution());
 }
 
@@ -68,6 +68,6 @@ TEST_CASE("NQueens_binary statistics", "[NQueens_binary][example]") {
     REQUIRE(stats.nSolutions == 14200);
     REQUIRE(stats.nNodes == 232163);
     REQUIRE(stats.nFailures == 101882);
-    REQUIRE(stats.completed);
+    REQUIRE(stats.stage == 1);
     requireFeasible(12, solver.getSolution());
 }

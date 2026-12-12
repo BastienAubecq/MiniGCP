@@ -11,26 +11,30 @@ namespace cp {
 
     /**
      * @brief Argmin reduction over a group of threads
+     * @tparam T Type of the value
      * @param ctx Current context
      * @param value Current thread's value
      * @param index Index of the value
      * @return Index of the minimum value in the group
      */
-    inline uint32_t groupArgmin(Context ctx, int32_t value, uint32_t index) {
-        int32_t minValue = sycl::reduce_over_group(ctx.item.get_group(), value, sycl::minimum<int32_t>());
+    template<typename T>
+    inline uint32_t groupArgmin(Context ctx, T value, uint32_t index) {
+        T minValue = sycl::reduce_over_group(ctx.item.get_group(), value, sycl::minimum<T>());
         uint32_t candidate = value == minValue ? index : std::numeric_limits<uint32_t>::max();
         return sycl::reduce_over_group(ctx.item.get_group(), candidate, sycl::minimum<uint32_t>());
     }
 
     /**
      * @brief Argmax reduction over a group of threads
+     * @tparam T Type of the value
      * @param ctx Current context
      * @param value Current thread's value
      * @param index Index of the value
      * @return Index of the maximum value in the group
      */
-    inline uint32_t groupArgmax(Context ctx, int32_t value, uint32_t index) {
-        int32_t maxValue = sycl::reduce_over_group(ctx.item.get_group(), value, sycl::maximum<int32_t>());
+    template<typename T>
+    inline uint32_t groupArgmax(Context ctx, T value, uint32_t index) {
+        T maxValue = sycl::reduce_over_group(ctx.item.get_group(), value, sycl::maximum<T>());
         uint32_t candidate = value == maxValue ? index : std::numeric_limits<uint32_t>::max();
         return sycl::reduce_over_group(ctx.item.get_group(), candidate, sycl::minimum<uint32_t>());
     }

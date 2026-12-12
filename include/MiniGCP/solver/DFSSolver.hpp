@@ -1,11 +1,60 @@
 #ifndef MINIGCP_DFS_SOLVER
 #define MINIGCP_DFS_SOLVER
 
-#include <iostream>
-#include <chrono>
 #include "MiniGCP/solver/Solver.hpp"
 
 namespace cp {
+
+    /**
+     * @brief Device-side depth-first search solver
+     */
+    class DeviceDFSSolver {
+    public:
+        Ref<uint32_t, Scope::local> top;
+        uint32_t stackSize;
+
+        DeviceDFSSolver(Allocator& allocator, uint32_t stackSize) :
+            top(allocator, 0),
+            stackSize(stackSize) {}
+
+        /**
+         * @brief Perform a DFS search starting at the current node
+         * @return Whether the search is completed
+         */
+        bool solve(Context ctx, auto solver, SearchLimit auto searchLimit, SearchLimit auto printLimit) const {
+            while (solver.continueSearch(ctx, searchLimit, printLimit)) {
+                if (solver.exploreCurrent(ctx)) {
+                    // Push state
+                    uint32_t t = top[ctx];
+                    if (t >= stackSize) {
+                        if (ctx.item.get_local_id(0) == 0) ctx.error <<
+                            "Stack overflow. This probably means that the search strategy specified an incorrect maximum depth.\n";
+                        return true;
+                    }
+                    sycl::group_barrier(ctx.item.get_group());
+                    if (ctx.item.get_local_id(0) == 0) top[ctx] = t + 1;
+                    solver.data.saveState(ctx, ctx.item.get_group_range(0) * t + ctx.item.get_group(0));
+
+                    // Move left
+                    if (ctx.item.get_local_id(0) == 0) solver.decision[ctx].applyLeft(ctx);
+                }
+                else {
+                    // Pop state
+                    uint32_t t = top[ctx];
+                    if (t == 0) return true;
+                    sycl::group_barrier(ctx.item.get_group());
+                    if (ctx.item.get_local_id(0) == 0) top[ctx] = t - 1;
+                    solver.data.restoreState(ctx, ctx.item.get_group_range(0) * (t - 1) + ctx.item.get_group(0));
+
+                    // Move right
+                    if (ctx.item.get_local_id(0) == 0) solver.decision[ctx].applyRight(ctx);
+                }
+                sycl::group_barrier(ctx.item.get_group());
+            }
+            return false;
+        }
+    };
+
 
     /**
      * @brief Depth-first search solver
@@ -14,8 +63,10 @@ namespace cp {
     class DFSSolver : public Solver<Objective, Output, Strategy, DeviceParams, Constraint...> {
     public:
         DFSSolver(Model<Objective, Output, Constraint...> model, Strategy strategy, DeviceParams params) :
-            Solver<Objective, Output, Strategy, DeviceParams, Constraint...>(model, strategy, params) {
+            Solver<Objective, Output, Strategy, DeviceParams, Constraint...>(model, strategy, params),
+            dfs(model.allocator, strategy.maxDepth()) {
             if (params.nGroups != 1) throw std::invalid_argument("DFSSolver uses a single group of threads");
+            this->initialize(model, 0, params.nGroups * strategy.maxDepth());
         }
 
         /**
@@ -24,34 +75,24 @@ namespace cp {
          * @param printLimit Limit after which the statistics are printed
          */
         void solve(SearchLimit auto searchLimit, SearchLimit auto printLimit) {
-            std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-
-            while (!this->statistics.completed && !searchLimit(this->statistics)) {
-                this->parallelFor([=](Context ctx, auto solver) {
-                    if (solver.firstSearch) solver.data.reset(ctx);
-                    while (true) {
-                        // Stop if the limit is reached
-                        bool stop = ctx.item.get_local_id(0) == 0 && (
-                            searchLimit(*solver.statistics) || printLimit(*solver.statistics - solver.statistics[1])
-                        );
-                        stop = sycl::group_broadcast(ctx.item.get_group(), stop, 0);
-                        if (stop) break;
-
-                        if (solver.exploreCurrent(ctx) || solver.moveLeft(ctx)) {
-                            if (solver.moveRight(ctx)) {
-                                solver.statistics->completed = true;
-                                break;
-                            }
-                        }
+            auto dfs = this->dfs;
+            this->solveWith(searchLimit, 1, [=](Context ctx, auto solver) {
+                if (!solver.data.isActive(ctx)) {
+                    if (ctx.item.get_local_id(0) == 0) solver.data.setActive(ctx, true);
+                    solver.data.reset(ctx);
+                }
+                if (dfs.solve(ctx, solver, searchLimit, printLimit)) {
+                    if (ctx.item.get_local_id(0) == 0) {
+                        solver.statistics->stage = 1;
+                        solver.data.setActive(ctx, false);
                     }
-                    //if (ctx.item.get_local_id(0) == 0) printf("Passes: %ld\n", solver.constraints.nPasses);
-                });
-
-                std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-                float time = std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count() / 1000.0;
-                std::cerr << "[" << time << "] " << this->statistics << std::endl;
-            }
+                    sycl::group_barrier(ctx.item.get_group());
+                }
+            });
         }
+
+    private:
+        DeviceDFSSolver dfs;
     };
 
 }

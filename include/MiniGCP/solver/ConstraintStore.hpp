@@ -18,15 +18,16 @@ namespace cp {
     template<Constraint... Constraint>
     class ConstraintStore {
     public:
-        ConstraintStore(sycl::queue& queue, std::span<Constraint const>... constraints) :
-            constraints(sycl::malloc_device<Constraint>(constraints.size(), queue)...),
-            sizes{static_cast<uint32_t>(constraints.size())...} {
+        void initialize(sycl::queue& queue, std::span<Constraint const>... constraints) {
+            this->constraints = {sycl::malloc_device<Constraint>(constraints.size(), queue)...};
+            sizes = {static_cast<uint32_t>(constraints.size())...};
             (queue.memcpy(std::get<Constraint*>(this->constraints), constraints.data(), constraints.size() * sizeof(Constraint)), ...);
             queue.wait();
         }
 
-        ConstraintStore(sycl::queue& queue, std::tuple<std::span<Constraint const>...> constraints) :
-            ConstraintStore(queue, std::get<std::span<Constraint const>>(constraints)...) {}
+        void initialize(sycl::queue& queue, std::tuple<std::span<Constraint const>...> constraints) {
+            initialize(queue, std::get<std::span<Constraint const>>(constraints)...);
+        }
 
         void destroy(sycl::queue& queue) const {
             (sycl::free(std::get<Constraint*>(constraints), queue), ...);

@@ -62,16 +62,23 @@ namespace cp {
      * @tparam scope Scope of the reference
      * @tparam T Type of the value
      */
-    template<typename T, Scope scope>
+    template<typename T, Scope scope = Scope::global>
     class Ref : private Ptr<T, scope> {
     public:
+        /**
+         * @brief Allocate a zero-initialized value
+         * @param allocator CP model allocator
+         */
+        Ref(Allocator& allocator) : Ptr<T, scope>(allocator, 1) {}
+
         /**
          * @brief Allocate a value
          * @param allocator CP model allocator
          * @param value The value
          */
-        Ref(Allocator& allocator, T value) :
-            Ptr<T, scope>(allocator, std::span(&value, 1)) {}
+        Ref(Allocator& allocator, T value) : Ref(allocator) {
+            (*this)[allocator] = value;
+        }
 
         T& operator[](Context ctx) const {
             return *this->Ptr<T, scope>::operator[](ctx);

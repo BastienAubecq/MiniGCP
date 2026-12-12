@@ -24,45 +24,47 @@ namespace cp {
     /**
      * @brief Device-side data
      * @tparam Decision Decision type
-     * @tparam Output Output pointer type
+     * @tparam Variables Variables pointer type
      * @tparam localLocal Whether to store local data in local memory
      * @tparam localState Whether to store state data in local memory
      */
-    template<Decision Decision, IntVarPtr Output, bool localLocal, bool localState>
+    template<Decision Decision, IntVarPtr Variables, bool localLocal, bool localState>
     class DataStore {
     public:
-        Output output;
-        uint32_t outputSize;
+        Variables variables;
+        uint32_t n;
 
-        DataStore(
+        DataStore(Variables variables, uint32_t n) :
+            variables(variables), n(n) {}
+
+        void initialize(
             sycl::queue& queue, std::array<std::span<std::byte const>, 3> data, uint32_t temporarySize,
-            Output output, uint32_t outputSize, size_t nGroups, uint32_t maxDepth
-        ) : output(output), outputSize(outputSize), temporarySize(temporarySize) {
+            size_t nGroups, uint32_t nLocals, uint32_t nStates
+        ) {
+            this->temporarySize = temporarySize;
             globalSize = data[0].size();
             localSize = data[1].size();
             stateSize = data[2].size();
             localSize = (localSize + sizeof(DataWord) - 1) / sizeof(DataWord);
             stateSize = (stateSize + sizeof(DataWord) - 1) / sizeof(DataWord);
-            stackSize = maxDepth;
-            size_t allocLocalSize = localSize * (1 + nGroups);
-            size_t allocStateSize = stateSize * (1 + (stackSize + 1) * nGroups);
+            size_t allocLocalSize = localSize * (1 + nGroups + nLocals);
+            size_t allocStateSize = stateSize * (1 + nGroups + nStates);
 
-            int32_t* outputInit = new int32_t[(outputSize + 1) * nGroups];
+            int32_t* outputInit = new int32_t[(n + 1) * nGroups];
             for (size_t i = 0; i < nGroups; i++) {
-                outputInit[(outputSize + 1) * i + outputSize] = INT32_MAX;
+                outputInit[(n + 1) * i + n] = INT32_MAX;
             }
 
             globalData = globalSize == 0 ? nullptr : sycl::malloc_device<std::byte>(globalSize, queue);
             localData = localSize == 0 ? nullptr : sycl::malloc_device<DataWord>(allocLocalSize, queue);
             stateData = stateSize == 0 ? nullptr : sycl::malloc_device<DataWord>(allocStateSize, queue);
-            outputData = sycl::malloc_device<int32_t>((outputSize + 1) * nGroups, queue);
-            decisions = sycl::malloc_device<Decision>(stackSize * nGroups, queue);
-            tops = sycl::malloc_device<uint32_t>(nGroups, queue);
+            outputData = sycl::malloc_device<int32_t>((n + 1) * nGroups, queue);
+            active = sycl::malloc_device<bool>(nGroups, queue);
             if (globalSize > 0) queue.memcpy(globalData, data[0].data(), data[0].size());
             if (localSize > 0) queue.memcpy(localData, data[1].data(), data[1].size());
             if (stateSize > 0) queue.memcpy(stateData, data[2].data(), data[2].size());
-            queue.memcpy(outputData, outputInit, sizeof(int32_t) * (outputSize + 1) * nGroups);
-            queue.memset(tops, 0, sizeof(uint32_t) * nGroups);
+            queue.memcpy(outputData, outputInit, sizeof(int32_t) * (n + 1) * nGroups);
+            queue.memset(active, 0, nGroups * sizeof(bool));
             queue.wait();
 
             delete[] outputInit;
@@ -73,8 +75,6 @@ namespace cp {
             sycl::free(localData, queue);
             sycl::free(stateData, queue);
             sycl::free(outputData, queue);
-            sycl::free(decisions, queue);
-            sycl::free(tops, queue);
         }
 
         void invalidate() {
@@ -82,8 +82,6 @@ namespace cp {
             localData = nullptr;
             stateData = nullptr;
             outputData = nullptr;
-            decisions = nullptr;
-            tops = nullptr;
         }
 
         
@@ -95,26 +93,15 @@ namespace cp {
          * @param solution Values of the output variables
          */
         void getOutput(sycl::queue& queue, size_t nGroups, int32_t objective, int32_t* solution) const {
-            int32_t* outputData = new int32_t[(outputSize + 1) * nGroups];
-            queue.memcpy(outputData, this->outputData, sizeof(int32_t) * (outputSize + 1) * nGroups).wait();
+            int32_t* outputData = new int32_t[(n + 1) * nGroups];
+            queue.memcpy(outputData, this->outputData, sizeof(int32_t) * (n + 1) * nGroups).wait();
             for (size_t i = 0; i < nGroups; i++) { // Take the solution of the first group that has the best objective
-                if (outputData[(outputSize + 1) * i + outputSize] == objective) {
-                    std::copy(outputData + (outputSize + 1) * i, outputData + (outputSize + 1) * i + outputSize, solution);
+                if (outputData[(n + 1) * i + n] == objective) {
+                    std::copy(outputData + (n + 1) * i, outputData + (n + 1) * i + n, solution);
                     break;
                 }
             }
             delete[] outputData;
-        }
-
-        /**
-         * @brief Check whether a group of threads is solving a problem
-         * @param queue SYCL queue
-         * @param i Index of the group
-         */
-        bool isSolving(sycl::queue& queue, uint32_t i) const {
-            uint32_t top;
-            queue.memcpy(&top, tops + i, sizeof(uint32_t)).wait();
-            return top != 0;
         }
 
 
@@ -156,119 +143,92 @@ namespace cp {
 
 
         /**
-         * @brief Reset local and state data
+         * @brief Reset local and state data to root data
          * @param ctx Current context
          */
         void reset(Context ctx) const {
             copy(ctx.item, localData, ctx.getData<DataWord, Scope::local>(0), localSize);
             copy(ctx.item, stateData, ctx.getData<DataWord, Scope::state>(0), stateSize);
-            tops[ctx.item.get_group(0)] = 1;
         }
 
         /**
-         * @brief Copy local and state data from a source
+         * @brief Save local data at an index
          * @param ctx Current context
-         * @param src The source
+         * @param index The index
          */
-        void restore(Context ctx, DataWord const* src) const {
-            copy(ctx.item, src, ctx.getData<DataWord, Scope::local>(0), localSize);
-            copy(ctx.item, src + localSize, ctx.getData<DataWord, Scope::state>(0), stateSize);
-            tops[ctx.item.get_group(0)] = 1;
+        void saveLocal(Context ctx, uint32_t index) {
+            size_t i = index + 1 + ctx.item.get_group_range(0);
+            copy(ctx.item, ctx.getData<DataWord, Scope::local>(0), localData + localSize * i, localSize);
         }
 
         /**
-         * @brief Copy local and state data to a destination
+         * @brief Save state data at an index
          * @param ctx Current context
-         * @param dst The destination
+         * @param index The index
          */
-        void save(Context ctx, DataWord* dst) const {
-            copy(ctx.item, ctx.getData<DataWord, Scope::local>(0), dst, localSize);
-            copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), dst + localSize, stateSize);
+        void saveState(Context ctx, uint32_t index) {
+            size_t i = index + 1 + ctx.item.get_group_range(0);
+            copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), stateData + stateSize * i, stateSize);
         }
 
         /**
-         * @brief Get the number of words required to store local and state data
+         * @brief Restore local data at an index
+         * @param ctx Current context
+         * @param index The index
          */
-        uint32_t getSaveSize() const {
-            return localSize + stateSize;
+        void restoreLocal(Context ctx, uint32_t index) {
+            size_t i = index + 1 + ctx.item.get_group_range(0);
+            copy(ctx.item, localData + localSize * i, ctx.getData<DataWord, Scope::local>(0), localSize);
+        }
+
+        /**
+         * @brief Restore state data at an index
+         * @param ctx Current context
+         * @param index The index
+         */
+        void restoreState(Context ctx, uint32_t index) {
+            size_t i = index + 1 + ctx.item.get_group_range(0);
+            copy(ctx.item, stateData + stateSize * i, ctx.getData<DataWord, Scope::state>(0), stateSize);
         }
 
         /**
          * @brief Save data stored in local memory to global memory
          * @param ctx Current context
          */
-        void saveLocal(Context ctx) const {
-            if (localLocal) {
-                copy(ctx.item, ctx.getData<DataWord, Scope::local>(0), localData + localSize * (1 + ctx.item.get_group(0)), localSize);
-            }
-            if (localState) {
-                copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), stateData + stateSize * (1 + ctx.item.get_group(0)), stateSize);
-            }
+        void save(Context ctx) const {
+            size_t i = 1 + ctx.item.get_group(0);
+            if (localLocal) copy(ctx.item, ctx.getData<DataWord, Scope::local>(0), localData + localSize * i, localSize);
+            if (localState) copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), stateData + stateSize * i, stateSize);
         }
 
         /**
          * @brief Restore data stored in local memory from global memory
          * @param ctx Current context
          */
-        void restoreLocal(Context ctx) const {
-            if (localLocal) {
-                copy(ctx.item, localData + localSize * (1 + ctx.item.get_group(0)), ctx.getData<DataWord, Scope::local>(0), localSize);
-            }
-            if (localState) {
-                copy(ctx.item, stateData + stateSize * (1 + ctx.item.get_group(0)), ctx.getData<DataWord, Scope::state>(0), stateSize);
-            }
+        void restore(Context ctx) const {
+            size_t i = 1 + ctx.item.get_group(0);
+            if (localLocal) copy(ctx.item, localData + localSize * i, ctx.getData<DataWord, Scope::local>(0), localSize);
+            if (localState) copy(ctx.item, stateData + stateSize * i, ctx.getData<DataWord, Scope::state>(0), stateSize);
         }
 
-    
         /**
-         * @brief Push state data and a decision onto the stack
+         * @brief Check whether the current group is active
          * @param ctx Current context
-         * @param decision The decision
+         * @return Whether the group is active
          */
-        void push(Context ctx, Decision decision) const {
-            uint32_t top = tops[ctx.item.get_group(0)];
-            if (top > stackSize) {
-                ctx.error << "Stack overflow. This probably means that the search strategy specified an incorrect maximum depth.\n";
-                return;
-            }
-            sycl::group_barrier(ctx.item.get_group());
-            uint32_t index = top - 1;
-            if (ctx.item.get_local_id(0) == 0) {
-                tops[ctx.item.get_group(0)] = top + 1;
-                decisions[ctx.item.get_group_range(0) * index + ctx.item.get_group(0)] = decision;
-            }
-            DataWord* frame = stateData + stateSize * (1 + ctx.item.get_group_range(0) * (1 + index) + ctx.item.get_group(0));
-            copy(ctx.item, ctx.getData<DataWord, Scope::state>(0), frame, stateSize);
+        bool isActive(Context ctx) const {
+            return active[ctx.item.get_group(0)];
         }
 
         /**
-         * @brief Pop state data and a decision from the stack
+         * @brief Specify whether the current group is active
          * @param ctx Current context
-         * @return The decision if the pop succeeded
+         * @param a Whether the group is active
          */
-        std::optional<Decision> pop(Context ctx) const {
-            uint32_t top = tops[ctx.item.get_group(0)] - 1;
-            sycl::group_barrier(ctx.item.get_group());
-            if (ctx.item.get_local_id(0) == 0) {
-                tops[ctx.item.get_group(0)] = top;
-            }
-            if (top == 0) {
-                sycl::group_barrier(ctx.item.get_group());
-                return {};
-            }
-            uint32_t index = top - 1;
-            DataWord* frame = stateData + stateSize * (1 + ctx.item.get_group_range(0) * (1 + index) + ctx.item.get_group(0));
-            copy(ctx.item, frame, ctx.getData<DataWord, Scope::state>(0), stateSize);
-            return decisions[ctx.item.get_group_range(0) * index + ctx.item.get_group(0)];
+        void setActive(Context ctx, bool a) const {
+            active[ctx.item.get_group(0)] = a;
         }
 
-        /**
-         * @brief Check whether a group of threads is solving a problem
-         * @param i Index of the group
-         */
-        bool isSolving(uint32_t i) const {
-            return tops[i] != 0;
-        }
 
         /**
          * @brief Set the current group's best solution
@@ -276,11 +236,11 @@ namespace cp {
          * @param objective Objective value
          */
         void solution(Context ctx, int32_t objective) const {
-            for (uint32_t i = ctx.item.get_local_id(0); i < outputSize; i += ctx.item.get_local_range(0)) {
-                outputData[(outputSize + 1) * ctx.item.get_group(0) + i] = output[ctx, i][ctx].min();
+            for (uint32_t i = ctx.item.get_local_id(0); i < n; i += ctx.item.get_local_range(0)) {
+                outputData[(n + 1) * ctx.item.get_group(0) + i] = variables[ctx, i][ctx].min();
             }
             if (ctx.item.get_local_id(0) == 0) {
-                outputData[(outputSize + 1) * ctx.item.get_group(0) + outputSize] = objective;
+                outputData[(n + 1) * ctx.item.get_group(0) + n] = objective;
             }
             sycl::group_barrier(ctx.item.get_group());
         }
@@ -290,7 +250,7 @@ namespace cp {
             sycl::group_barrier(ctx.item.get_group());
             if (ctx.item.get_local_id(0) == 0) {
                 printf("--- State ---\n");
-                for (uint32_t i = 0; i < outputSize; i++) {
+                for (uint32_t i = 0; i < n; i++) {
                     ctx[ctx[output][i]].print();
                 }
                 printf("--- End State ---\n");
@@ -303,14 +263,12 @@ namespace cp {
         uint32_t globalSize;
         uint32_t localSize;
         uint32_t stateSize;
-        uint32_t stackSize;
         uint32_t temporarySize;
         std::byte* globalData;
         DataWord* localData;
-        DataWord* stateData; // Stacks of states
-        int32_t* outputData; // Values of the output variables
-        Decision* decisions; // Stack of decisions
-        uint32_t* tops; // Top of the stacks
+        DataWord* stateData;
+        int32_t* outputData;
+        bool* active;
 
         /**
          * @brief Copy some data from a source to a destination with a group of threads.

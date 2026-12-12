@@ -51,6 +51,6 @@ TEST_CASE("TSP statistics", "[TSP][example]") {
     REQUIRE(stats.nNodes == 7033);
     REQUIRE(stats.nFailures == 3453);
     REQUIRE(stats.objective == 291);
-    REQUIRE(stats.completed);
+    REQUIRE(stats.stage == 1);
     requireFeasible(tsp, solver.getStatistics().objective, solver.getSolution());
 }

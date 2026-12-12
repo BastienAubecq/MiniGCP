@@ -47,9 +47,9 @@ namespace cp {
         int32_t objective = INT32_MAX;
 
         /**
-         * @brief Whether the search tree was fully explored
+         * @brief Solving stage
          */
-        bool completed = false;
+        uint32_t stage = 0;
 
 
         /**
@@ -82,6 +82,14 @@ namespace cp {
         }
 
         /**
+         * @brief Decrement the generated subproblem counter
+         * @return Subproblem index
+         */
+        void removeGeneratedSubproblem() {
+            u32_atomic(nGeneratedSubproblems).fetch_sub(1);
+        }
+
+        /**
          * @brief Increment the assigned subproblem counter
          * @return Subproblem index
          */
@@ -92,10 +100,9 @@ namespace cp {
         /**
          * @brief Decrement the assigned subproblem counter
          */
-        uint32_t removeAssignedSubproblem() {
-            return u32_atomic(nAssignedSubproblems).fetch_sub(1);
+        void removeAssignedSubproblem() {
+            u32_atomic(nAssignedSubproblems).fetch_sub(1);
         }
-
 
         /**
          * @brief Increment the solved subproblem counter
@@ -125,8 +132,8 @@ namespace cp {
             stats.nSolutions << " solutions, " <<
             stats.nFailures << " failures, " <<
             stats.nSolvedSubproblems << "/" << stats.nAssignedSubproblems << "/" << stats.nGeneratedSubproblems <<
-            " subproblems, objective = " << stats.objective;
-        if (stats.completed) stream << ", completed";
+            " subproblems, objective = " << stats.objective <<
+            ", stage " << stats.stage;
         return stream;
     }
 
@@ -138,8 +145,7 @@ namespace cp {
             stats1.nGeneratedSubproblems + stats2.nGeneratedSubproblems,
             stats1.nAssignedSubproblems + stats2.nAssignedSubproblems,
             stats1.nSolvedSubproblems + stats2.nSolvedSubproblems,
-            stats1.objective + stats2.objective,
-            stats1.completed || stats2.completed
+            stats1.objective + stats2.objective
         );
     }
 
@@ -151,8 +157,7 @@ namespace cp {
             stats1.nGeneratedSubproblems - stats2.nGeneratedSubproblems,
             stats1.nAssignedSubproblems - stats2.nAssignedSubproblems,
             stats1.nSolvedSubproblems - stats2.nSolvedSubproblems,
-            stats1.objective - stats2.objective,
-            stats2.completed && !stats1.completed
+            stats1.objective - stats2.objective
         );
     }
 

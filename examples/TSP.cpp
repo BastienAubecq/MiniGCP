@@ -103,7 +103,7 @@ int main(int argc, char const* const* argv) {
     auto model = tsp.model();
     FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 0.3f, 10000);
+    EPSSolver solver(model, strategy, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
     for (int32_t s : solver.getSolution()) {

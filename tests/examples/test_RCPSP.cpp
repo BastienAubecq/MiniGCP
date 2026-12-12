@@ -66,7 +66,7 @@ TEST_CASE("RCPSP statistics", "[RCPSP][example]") {
     REQUIRE(stats.nNodes == 291);
     REQUIRE(stats.nFailures == 139);
     REQUIRE(stats.objective == 43);
-    REQUIRE(stats.completed);
+    REQUIRE(stats.stage == 1);
     requireFeasible(rcpsp, stats.objective, solver.getSolution());
 }
 
@@ -98,6 +98,6 @@ TEST_CASE("RCPSP_binary statistics", "[RCPSP_binary][example]") {
     REQUIRE(stats.nNodes == 291);
     REQUIRE(stats.nFailures == 139);
     REQUIRE(stats.objective == 43);
-    REQUIRE(stats.completed);
+    REQUIRE(stats.stage == 1);
     requireFeasible(rcpsp, stats.objective, solver.getSolution());
 }

@@ -38,18 +38,17 @@ namespace cp {
          * @tparam T Type of elements in the block
          * @tparam scope Scope of the block
          * @param count Number of elements in the block
-         * @param alignment Alignment of the block
          * @return Index of the block
          */
         template<typename T, Scope scope>
-        uint32_t allocate(uint32_t count, size_t alignment = alignof(T)) {
+        uint32_t allocate(uint32_t count) {
             std::vector<std::byte>& d = std::get<(int)scope>(data);
             uint32_t index = d.size();
             size_t blockSize = count * sizeof(T);
-            size_t mod = d.size() % alignment;
+            size_t mod = d.size() % alignof(T);
             if (mod > 0) { // Add padding to align new block
-                blockSize += alignment - mod;
-                index += alignment - mod;
+                blockSize += alignof(T) - mod;
+                index += alignof(T) - mod;
             }
             if (d.size() + blockSize > UINT32_MAX) {
                 throw std::range_error("Allocated size exceeds 32-bit integer range");
