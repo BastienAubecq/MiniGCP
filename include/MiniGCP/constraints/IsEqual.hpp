@@ -1,24 +1,23 @@
 #ifndef MINIGCP_IS_EQUAL
 #define MINIGCP_IS_EQUAL
 
-#include "MiniGCP/state/Bool.hpp"
 #include "MiniGCP/state/Const.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 
 namespace cp {
 
     /**
-     * @brief Constraint : $x \ne y \iff r$
+     * @brief Constraint : $r \iff x \ne y$
+     * @tparam R Type of r
      * @tparam X Type of x
      * @tparam Y Type of y
-     * @tparam R Type of r
      */
-    template<IntVar X, IntVar Y, IntVar R>
+    template<IntVar R, IntVar X, IntVar Y>
     class IsEqual {
     public:
         constexpr static bool parallel = false;
 
-        IsEqual(X x, Y y, R r) : x(x), y(y), r(r) {}
+        IsEqual(R r, X x, Y y) : r(r), x(x), y(y) {}
 
         DomainChange propagate(Context ctx) const {
             int32_t xMin = x[ctx].min();
@@ -42,22 +41,26 @@ namespace cp {
             }
 
             // Determine r if possible
-            if (yMin > xMax || xMin > yMax) return r[ctx].fix(0);
+            if (
+                yMin > xMax || xMin > yMax ||
+                (xMin == xMax && !y[ctx].contains(xMin)) ||
+                (yMin == yMax && !x[ctx].contains(yMin))
+            ) return r[ctx].fix(0);
             if (xMin == xMax && yMin == yMax && xMin == yMin) return r[ctx].fix(1);
             return DomainChange::none;
         }
 
     private:
+        [[no_unique_address]] R r;
         [[no_unique_address]] X x;
         [[no_unique_address]] Y y;
-        [[no_unique_address]] R r;
     };
 
 
     template<IntVar X, IntVar Y>
-    class Equal : public IsEqual<X, Y, Const<Lit<1>>> {
+    class Equal : public IsEqual<Const<Lit<1>>, X, Y> {
     public:
-        Equal(X x, Y y) : IsEqual<X, Y, Const<Lit<1>>>(x, y, Const(Lit<1>())) {}
+        Equal(X x, Y y) : IsEqual<Const<Lit<1>>, X, Y>(Const(Lit<1>()), x, y) {}
     };
 
     template<IntVar X, IntVar Y>
@@ -67,9 +70,9 @@ namespace cp {
 
     
     template<IntVar X, IntVar Y>
-    class NotEqual : public IsEqual<X, Y, Const<Lit<0>>> {
+    class NotEqual : public IsEqual<Const<Lit<0>>, X, Y> {
     public:
-        NotEqual(X x, Y y) : IsEqual<X, Y, Const<Lit<0>>>(x, y, Const(Lit<0>())) {}
+        NotEqual(X x, Y y) : IsEqual<Const<Lit<0>>, X, Y>(Const(Lit<0>()), x, y) {}
     };
 
     template<IntVar X, IntVar Y>

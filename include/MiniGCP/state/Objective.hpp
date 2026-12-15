@@ -14,7 +14,7 @@ namespace cp {
      * @brief Objective variable
      */
     template<typename T>
-    concept Objective = sycl::is_device_copyable_v<T> && requires(T const& x, Context ctx, int32_t v) {
+    concept Objective = requires(T const& x, Context ctx, int32_t v) {
         /**
          * @brief Get the current objective value, assuming the variable is fixed
          * @param ctx Current context

@@ -4,6 +4,7 @@
 #include <numeric>
 #include <random>
 #include <vector>
+#include <utility>
 #include "MiniGCP.hpp"
 
 using namespace std;
@@ -12,6 +13,7 @@ using namespace cp;
 
 /**
  * @brief Resource-Constrained Project Scheduling Problem
+ * https://www.csplib.org/Problems/prob061/
  */
 class RCPSP {
 public:
@@ -20,8 +22,11 @@ public:
     vector<int32_t> capacities;
     vector<int32_t> durations;
     vector<int32_t> consumptions;
-    vector<uint32_t> pred;
-    vector<uint32_t> succ;
+    vector<pair<uint32_t, uint32_t>> precedences;
+
+    int32_t consumption(int32_t iAct, int32_t iRes) const {
+        return consumptions[iRes * nActivities + iAct];
+    }
 
 
     /**
@@ -52,15 +57,14 @@ public:
             for (uint32_t iSucc = 0; iSucc < nSucc; iSucc++) {
                 uint32_t s;
                 input >> s;
-                pred.push_back(iAct);
-                succ.push_back(s - 1);
+                precedences.emplace_back(iAct, s - 1);
             }
         }
     }
 
 
     /**
-     * @brief Generate a random reproducible RCPSP instance
+     * @brief Generate a random RCPSP instance
      * @param nActivities Number of non-dummy activities
      * @param nResources Number of renewable resources
      * @param seed Random seed
@@ -84,16 +88,13 @@ public:
 
         for (uint32_t i = 1; i <= nActivities; i++) {
             // Source precedes all activities; all activities precede sink
-            pred.push_back(0);
-            succ.push_back(i);
-            pred.push_back(i);
-            succ.push_back(nActivities + 1);
+            precedences.emplace_back(0, i);
+            precedences.emplace_back(i, nActivities + 1);
 
             // Random precedences
             for (uint32_t j = i + 1; j <= nActivities; j++) {
                 if (j - i <= 3 && (gen() % 3 == 0)) {
-                    pred.push_back(i);
-                    succ.push_back(j);
+                    precedences.emplace_back(i, j);
                 }
             }
         }
@@ -101,22 +102,23 @@ public:
 
 
     /**
-     * @brief Get a model for the RCPSP instance
+     * @brief Get a CP model for the RCPSP instance
      */
     auto model() const {
         Constraints<
             LessOrEqual<Add<IntInterval, int32_t>, IntInterval>,
             Cumulative<IntIntervalPtr, Ptr<int32_t>, Ptr<int32_t>>,
-            Maximum<AddVec<IntIntervalPtr, Ptr<int32_t>>, IntInterval>
+            Maximum<IntInterval, AddVec<IntIntervalPtr, Ptr<int32_t>>>
         > constraints;
 
         Allocator allocator;
         int32_t horizon = accumulate(durations.begin(), durations.end(), 0);
         IntIntervalPtr start(allocator, 0, horizon, nActivities);
 
-        for (uint32_t i = 0; i < pred.size(); i++) {
-            constraints.add(start[pred[i]] + durations[pred[i]] <= start[succ[i]]);
+        for (auto [i, j] : precedences) {
+            constraints.add(start[i] + durations[i] <= start[j]);
         }
+
         Ptr<int32_t> durationsPtr(allocator, span(durations.data(), nActivities));
         for (uint32_t r = 0; r < nResources; r++) {
             Ptr<int32_t> consumptionsPtr(allocator, span(consumptions.data() + r * nActivities, nActivities));
@@ -124,32 +126,32 @@ public:
         }
 
         IntInterval objective(allocator);
-        constraints.add(Maximum(allocator, start + durationsPtr, nActivities, objective));
+        constraints.add(Maximum(allocator, objective, start + durationsPtr, nActivities));
         return Model(allocator, constraints, Minimization(objective), start, nActivities);
     }
 
 
     /**
-     * @brief Get a model for the RCPSP instance.
+     * @brief Get a CP model for the RCPSP instance.
      * The problem is decomposed into binary constraints.
      */
     auto binaryModel() const {
         Constraints<
             LessOrEqual<Add<IntInterval, int32_t>, IntInterval>,
-            IsLessOrEqual<IntInterval, Const<int32_t>, Bool>,
-            IsLess<Const<int32_t>, IntInterval, Bool>,
+            IsLessOrEqual<Bool, IntInterval, Const<int32_t>>,
+            IsLess<Bool, Const<int32_t>, IntInterval>,
             IsAnd<Bool, Bool, Bool>,
-            SumSeq<MulVec<BoolPtr, Ptr<int32_t>>, IntInterval>,
+            SumSeq<IntInterval, MulVec<BoolPtr, Ptr<int32_t>>>,
             LessOrEqual<IntInterval, Const<int32_t>>,
-            Maximum<AddVec<IntIntervalPtr, Ptr<int32_t>>, IntInterval>
+            Maximum<IntInterval, AddVec<IntIntervalPtr, Ptr<int32_t>>>
         > constraints;
 
         Allocator allocator;
         int32_t horizon = accumulate(durations.begin(), durations.end(), 0);
         IntIntervalPtr start(allocator, 0, horizon, nActivities);
 
-        for (uint32_t i = 0; i < pred.size(); i++) {
-            constraints.add(start[pred[i]] + durations[pred[i]] <= start[succ[i]]);
+        for (auto [i, j] : precedences) {
+            constraints.add(start[i] + durations[i] <= start[j]);
         }
 
         Ptr<int32_t> durationsPtr(allocator, span(durations.data(), nActivities));
@@ -162,26 +164,21 @@ public:
             BoolPtr overlap(allocator, nActivities);
             for (int32_t i = 0; i < nActivities; i++) {
                 Bool first(allocator);
-                constraints.add(IsLessOrEqual(start[i], Const(t), first));
+                constraints.add(IsLessOrEqual(first, start[i], Const(t)));
                 Bool second(allocator);
-                constraints.add(IsLess(Const(t - durations[i]), start[i], second));
-                constraints.add(IsAnd(first, second, overlap[i]));
+                constraints.add(IsLess(second, Const(t - durations[i]), start[i]));
+                constraints.add(IsAnd(overlap[i], first, second));
             }
             for (int32_t r = 0; r < nResources; r++) {
                 IntInterval usage(allocator);
-                constraints.add(SumSeq(allocator, overlap * consumptionsPtrs[r], nActivities, usage));
+                constraints.add(SumSeq(allocator, usage, overlap * consumptionsPtrs[r], nActivities));
                 constraints.add(usage <= Const(capacities[r]));
             }
         }
 
         IntInterval objective(allocator);
-        constraints.add(Maximum(allocator, start + durationsPtr, nActivities, objective));
+        constraints.add(Maximum(allocator, objective, start + durationsPtr, nActivities));
         return Model(allocator, constraints, Minimization(objective), start, nActivities);
-    }
-
-
-    int32_t consumption(int32_t iAct, int32_t iRes) const {
-        return consumptions[iRes * nActivities + iAct];
     }
 };
 
@@ -200,9 +197,11 @@ int main(int argc, char const* const* argv) {
     EPSSolver solver(model, strategy, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
-    for (int32_t s : solver.getSolution()) {
-        cout << s << " ";
+    if (solver.getStatistics().nSolutions > 0) {
+        for (int32_t s : solver.getSolution()) {
+            cout << s << " ";
+        }
+        cout << endl;
     }
-    cout << endl;
 }
 #endif

@@ -9,10 +9,10 @@ using namespace cp;
 
 TEST_CASE("IsLess true update x", "[IsLess]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     IntInterval x(allocator, -10, 10);
     IntInterval y(allocator, -5, 5);
-    Const<Lit<1>> r({});
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -26,10 +26,10 @@ TEST_CASE("IsLess true update x", "[IsLess]") {
 
 TEST_CASE("IsLess true update y", "[IsLess]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     IntInterval x(allocator, -5, 5);
     IntInterval y(allocator, -10, 10);
-    Const<Lit<1>> r({});
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -43,10 +43,10 @@ TEST_CASE("IsLess true update y", "[IsLess]") {
 
 TEST_CASE("IsLess false update x", "[IsLess]") {
     Allocator allocator;
+    Const<Lit<0>> r({});
     IntInterval x(allocator, -10, 10);
     IntInterval y(allocator, -5, 5);
-    Const<Lit<0>> r({});
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -60,10 +60,10 @@ TEST_CASE("IsLess false update x", "[IsLess]") {
 
 TEST_CASE("IsLess false update y", "[IsLess]") {
     Allocator allocator;
+    Const<Lit<0>> r({});
     IntInterval x(allocator, -5, 5);
     IntInterval y(allocator, -10, 10);
-    Const<Lit<0>> r({});
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -77,10 +77,10 @@ TEST_CASE("IsLess false update y", "[IsLess]") {
 
 TEST_CASE("IsLess set true", "[IsLess]") {
     Allocator allocator;
+    Bool r(allocator);
     IntInterval x(allocator, 5);
     IntInterval y(allocator, 5, 10);
-    Bool r(allocator);
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -92,10 +92,10 @@ TEST_CASE("IsLess set true", "[IsLess]") {
 
 TEST_CASE("IsLess set false", "[IsLess]") {
     Allocator allocator;
+    Bool r(allocator);
     IntInterval x(allocator, 5, 10);
     IntInterval y(allocator, 6);
-    Bool r(allocator);
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -107,10 +107,10 @@ TEST_CASE("IsLess set false", "[IsLess]") {
 
 TEST_CASE("IsLess no change", "[IsLess]") {
     Allocator allocator;
+    Bool r(allocator);
     IntInterval x(allocator, 10);
     IntInterval y(allocator, 10);
-    Bool r(allocator);
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -121,10 +121,10 @@ TEST_CASE("IsLess no change", "[IsLess]") {
 
 TEST_CASE("IsEqual inconsistency", "[IsEqual]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     IntInterval x(allocator, 5, 10);
     IntInterval y(allocator, 6);
-    Const<Lit<1>> r({});
-    IsLess constraint(x, y, r);
+    IsLess constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);

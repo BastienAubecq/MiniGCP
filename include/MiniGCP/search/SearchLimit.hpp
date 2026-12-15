@@ -13,8 +13,7 @@ namespace cp {
      * It determines whether the search should be stopped based on the current search statistics.
      */
     template<typename T>
-    concept SearchLimit = sycl::is_device_copyable_v<T> &&
-        std::invocable<T, SearchStatistics> &&
+    concept SearchLimit = std::invocable<T, SearchStatistics> &&
         std::same_as<std::invoke_result_t<T, SearchStatistics>, bool>;
 
 

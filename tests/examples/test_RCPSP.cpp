@@ -17,11 +17,9 @@ static void requireFeasible(RCPSP const& rcpsp, int32_t objective, std::span<int
     }
     REQUIRE(m == objective);
 
-    // Check precedence constraints: s[u] + d[u] <= s[v]
-    for (size_t k = 0; k < rcpsp.pred.size(); k++) {
-        uint32_t u = rcpsp.pred[k];
-        uint32_t v = rcpsp.succ[k];
-        REQUIRE(solution[u] + rcpsp.durations[u] <= solution[v]);
+    // Check precedence constraints
+    for (auto [i, j] : rcpsp.precedences) {
+        REQUIRE(solution[i] + rcpsp.durations[i] <= solution[j]);
     }
 
     // Check cumulative resource capacity at every time point t in [0, objective[

@@ -175,6 +175,17 @@ namespace cp {
             }
         }
 
+        /**
+         * @brief Add an offset to the pointer
+         * @param offset The offset
+         * @return The new pointer
+         */
+        BoolPtr offset(uint32_t offset) const {
+            BoolPtr result = *this;
+            result.index += offset * sizeof(HostBool);
+            return result;
+        }
+
         Bool operator[](uint32_t i) const {
             return Bool(index + i * sizeof(HostBool));
         }

@@ -49,9 +49,6 @@ namespace cp {
             uint32_t const offProfT = 2 * maxEvents;
             uint32_t const offProfH = 3 * maxEvents;
 
-            int32_t const* d = this->d[ctx];
-            int32_t const* c = this->c[ctx];
-
             // 1. Deterministic parallel collection of mandatory parts [lst_i, ect_i[
             uint32_t nEvents = 0;
             bool heightOverload = false;
@@ -63,8 +60,8 @@ namespace cp {
                 int32_t ect = 0;
                 bool hasMand = false;
                 if (i < n) {
-                    dur = d[i];
-                    height = c[i];
+                    dur = d[ctx, i];
+                    height = c[ctx, i];
                     if (dur > 0 && height > 0) {
                         if (height > capacity) {
                             heightOverload = true;
@@ -176,8 +173,8 @@ namespace cp {
             // 4. Parallel Time-Table filtering across tasks (Gay et al., Algorithm 2)
             if (numRects > 0) {
                 for (uint32_t i = tid; i < n; i += groupSize) {
-                    int32_t dur = d[i];
-                    int32_t height = c[i];
+                    int32_t dur = d[ctx, i];
+                    int32_t height = c[ctx, i];
                     if (dur <= 0 || height <= 0) continue;
 
                     auto& var = s[ctx, i][ctx];

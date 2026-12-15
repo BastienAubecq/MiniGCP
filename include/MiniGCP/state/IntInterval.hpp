@@ -179,7 +179,7 @@ namespace cp {
             return *allocator.getData<HostIntInterval, Scope::state>(index);
         }
 
-    public:
+    private:
         uint32_t index;
     };
 
@@ -221,6 +221,17 @@ namespace cp {
          */
         IntIntervalPtr(Allocator& allocator, uint32_t count) :
             IntIntervalPtr(allocator, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max(), count) {}
+
+        /**
+         * @brief Add an offset to the pointer
+         * @param offset The offset
+         * @return The new pointer
+         */
+        IntIntervalPtr offset(uint32_t offset) const {
+            IntIntervalPtr result = *this;
+            result.index += offset * sizeof(HostIntInterval);
+            return result;
+        }
 
         IntInterval operator[](uint32_t i) const {
             return IntInterval(index + i * sizeof(HostIntInterval));

@@ -10,18 +10,18 @@
 namespace cp {
 
     /**
-     * @brief Constraint : t[y] = z.
+     * @brief Constraint : z = t[y].
      * Bound consistency on z, domain consistency on y.
-     * @tparam Y Type of y
      * @tparam Z Type of z
+     * @tparam Y Type of y
      */
-    template<IntVar Y, IntVar Z>
+    template<IntVar Z, IntVar Y>
     class Element1D {
     public:
         constexpr static bool parallel = false;
 
-        Element1D(Allocator& allocator, Ptr<int32_t, Scope::global> t, uint32_t n, Y y, Z z) :
-            t(t), n(n), y(y), z(z),
+        Element1D(Allocator& allocator, Ptr<int32_t, Scope::global> t, uint32_t n, Z z, Y y) :
+            t(t), n(n), z(z), y(y),
             sorted(allocator, n),
             min(allocator, 0),
             max(allocator, n - 1) {
@@ -62,8 +62,8 @@ namespace cp {
     private:
         Ptr<int32_t, Scope::global> t;
         uint32_t n;
-        Y y;
         Z z;
+        Y y;
         Ptr<uint32_t, Scope::global> sorted; // Indices of the values in t in sorted order
         Ref<uint32_t, Scope::state> min; // Index of the index of the minimum feasible value in t
         Ref<uint32_t, Scope::state> max; // Index of the index of the maximum feasible value in t

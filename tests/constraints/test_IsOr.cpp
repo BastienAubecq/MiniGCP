@@ -8,10 +8,10 @@ using namespace cp;
 
 TEST_CASE("IsOr true update x", "[IsOr]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     Bool x(allocator);
     Const<Lit<0>> y({});
-    Const<Lit<1>> r({});
-    IsOr constraint(x, y, r);
+    IsOr constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -23,10 +23,10 @@ TEST_CASE("IsOr true update x", "[IsOr]") {
 
 TEST_CASE("IsOr true update y", "[IsOr]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     Const<Lit<0>> x({});
     Bool y(allocator);
-    Const<Lit<1>> r({});
-    IsOr constraint(x, y, r);
+    IsOr constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -38,10 +38,10 @@ TEST_CASE("IsOr true update y", "[IsOr]") {
 
 TEST_CASE("IsOr false update both", "[IsOr]") {
     Allocator allocator;
+    Const<Lit<0>> r({});
     Bool x(allocator);
     Bool y(allocator);
-    Const<Lit<0>> r({});
-    IsOr constraint(x, y, r);
+    IsOr constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -54,10 +54,10 @@ TEST_CASE("IsOr false update both", "[IsOr]") {
 
 TEST_CASE("IsOr set true", "[IsOr]") {
     Allocator allocator;
+    Bool r(allocator);
     Const<Lit<1>> x({});
     Bool y(allocator);
-    Bool r(allocator);
-    IsOr constraint(x, y, r);
+    IsOr constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -69,10 +69,10 @@ TEST_CASE("IsOr set true", "[IsOr]") {
 
 TEST_CASE("IsOr set false", "[IsOr]") {
     Allocator allocator;
+    Bool r(allocator);
     Const<Lit<0>> x({});
     Const<Lit<0>> y({});
-    Bool r(allocator);
-    IsOr constraint(x, y, r);
+    IsOr constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -84,10 +84,10 @@ TEST_CASE("IsOr set false", "[IsOr]") {
 
 TEST_CASE("IsOr no change", "[IsOr]") {
     Allocator allocator;
+    Bool r(allocator);
     Bool x(allocator);
     Bool y(allocator);
-    Bool r(allocator);
-    IsOr constraint(x, y, r);
+    IsOr constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -98,10 +98,10 @@ TEST_CASE("IsOr no change", "[IsOr]") {
 
 TEST_CASE("IsOr inconsistency", "[IsOr]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     Const<Lit<0>> x({});
     Const<Lit<0>> y({});
-    Const<Lit<1>> r({});
-    IsOr constraint(x, y, r);
+    IsOr constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);

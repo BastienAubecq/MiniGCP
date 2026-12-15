@@ -22,7 +22,7 @@ namespace cp {
 
 
     template<typename T>
-    concept SearchStrategy = sycl::is_device_copyable_v<T> && requires(T search, Context ctx) {
+    concept SearchStrategy = requires(T search, Context ctx) {
         /**
          * @brief Decide how to split the search space at a node.
          * This function is called by a group of threads.

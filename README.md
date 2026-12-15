@@ -53,6 +53,13 @@ The `examples/` directory includes:
 - **`NQueens`** (`examples/NQueens.cpp`): Solves the $N$-Queens problem (includes `AllDifferentFWC`, and binary `NotEqual`).
 - **`RCPSP`** (`examples/RCPSP.cpp`): Solves the Resource-Constrained Project Scheduling Problem to optimality using `PrecedenceVec`, `Cumulative`, and `EstFirst`. Benchmark instances (including PSPLib `j30_1_1.rcp`) are provided in `data/RCPSP/`.
 - **`TSP`** (`examples/TSP.cpp`): Solves the Travelling Salesperson Problem to optimality using `AllDifferentFWC`, `Circuit`, `Element1D`, and `Sum`. Benchmark instances are provided in `data/TSP/`.
+- **`Golomb`** (`examples/Golomb.cpp`): Finds a minimum-length Golomb ruler for a given number of marks.
+- **`Langford`** (`examples/Langford.cpp`): Finds a solution to the generalized Langford problem `L(k, n)`.
+- **`BACP`** (`examples/BACP.cpp`): Minimizes the maximum period load; CSPLib instances and 28 converted instances are in `data/BACP/`.
+- **`Square`** (`examples/Square.cpp`): Places squares without overlap in a square board; a CSPLib instance is in `data/Square/`.
+- **`JSP`** (`examples/JSP.cpp`): Minimizes job-shop makespan using either binary disjunctions or `Cumulative`; instances are in `data/JSP/`.
+
+BACP instances start with `nCourses nPeriods minLoad maxLoad minCourses maxCourses`. Each following course row contains its credits, the number of successor courses, and their 1-based course indices.
 
 ```bash
 mkdir -p examples/build && cd examples/build
@@ -110,11 +117,31 @@ Completed: 1
 0 8 0 0 10 31 8 4 6 6 16 13 4 15 16 13 23 10 13 25 29 29 36 38 32 25 15 32 18 41 35 43
 ```
 
+### Run the additional examples
+```bash
+./Golomb 6
+./Langford 2 7
+./Langford 3 9
+./BACP ../../data/BACP/bacp8.dat
+./Square ../../data/Square/square112.txt
+./JSP ../../data/JSP/ft6.txt binary
+./JSP ../../data/JSP/ft6.txt cumulative
+```
+
 ---
 
 ## Building & Running the Tests
 
 The `tests/` directory contains a comprehensive Catch2 test suite covering variable domains (`Bool`, `IntBitset`, `IntInterval`), constraints (`AllDifferentFWC`, `Circuit`, `Element1D`, `NotEqual`, `Sum`), search strategies (`FirstFail`, `FixRemove`), and end-to-end problem solving (`NQueens`, `TSP`) on the GPU (`sycl::gpu_selector_v` in `tests/utils.hpp`).
+
+The new example tests use the CPU selector and can be run with Intel DPC++:
+```bash
+source /opt/intel/oneapi/setvars.sh
+mkdir -p tests/build-cpu && cd tests/build-cpu
+cmake .. -DCMAKE_CXX_COMPILER=icpx -DCMAKE_CXX_FLAGS=-fsycl
+cmake --build . --target test_Golomb test_Langford test_BACP test_Square test_JSP -j
+ctest -R 'Golomb|Langford|BACP|Square|JSP' --output-on-failure
+```
 
 ```bash
 mkdir -p tests/build && cd tests/build

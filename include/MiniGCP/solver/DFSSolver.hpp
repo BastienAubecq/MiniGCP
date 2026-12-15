@@ -78,8 +78,8 @@ namespace cp {
             auto dfs = this->dfs;
             this->solveWith(searchLimit, 1, [=](Context ctx, auto solver) {
                 if (!solver.data.isActive(ctx)) {
-                    if (ctx.item.get_local_id(0) == 0) solver.data.setActive(ctx, true);
                     solver.data.reset(ctx);
+                    if (ctx.item.get_local_id(0) == 0) solver.data.setActive(ctx, true);
                 }
                 if (dfs.solve(ctx, solver, searchLimit, printLimit)) {
                     if (ctx.item.get_local_id(0) == 0) {

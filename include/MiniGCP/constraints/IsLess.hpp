@@ -2,24 +2,23 @@
 #define MINIGCP_IS_LESS
 
 #include "MiniGCP/state/Add.hpp"
-#include "MiniGCP/state/Bool.hpp"
 #include "MiniGCP/state/Const.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 
 namespace cp {
 
     /**
-     * @brief Constraint : $x < y \iff r$
+     * @brief Constraint : $r \iff x < y$
+     * @tparam R Type of r
      * @tparam X Type of x
      * @tparam Y Type of y
-     * @tparam R Type of r
      */
-    template<IntVar X, IntVar Y, IntVar R>
+    template<IntVar R, IntVar X, IntVar Y>
     class IsLess {
     public:
         constexpr static bool parallel = false;
 
-        IsLess(X x, Y y, R r) : x(x), y(y), r(r) {}
+        IsLess(R r, X x, Y y) : r(r), x(x), y(y) {}
 
         DomainChange propagate(Context ctx) const {
             if (r[ctx].value() == 1) { // Less constraint
@@ -37,16 +36,16 @@ namespace cp {
         }
 
     private:
+        [[no_unique_address]] R r;
         [[no_unique_address]] X x;
         [[no_unique_address]] Y y;
-        [[no_unique_address]] R r;
     };
 
 
     template<IntVar X, IntVar Y>
-    class Less : public IsLess<X, Y, Const<Lit<1>>> {
+    class Less : public IsLess<Const<Lit<1>>, X, Y> {
     public:
-        Less(X x, Y y) : IsLess<X, Y, Const<Lit<1>>>(x, y, Const(Lit<1>())) {}
+        Less(X x, Y y) : IsLess<Const<Lit<1>>, X, Y>(Const(Lit<1>()), x, y) {}
     };
 
     template<IntVar X, IntVar Y>
@@ -60,17 +59,17 @@ namespace cp {
     }
 
 
-    template<IntVar X, IntVar Y, IntVar R>
-    class IsLessOrEqual : public IsLess<X, Add<Y, Lit<1>>, R> {
+    template<IntVar R, IntVar X, IntVar Y>
+    class IsLessOrEqual : public IsLess<R, X, Add<Y, Lit<1>>> {
     public:
-        IsLessOrEqual(X x, Y y, R r) : IsLess<X, Add<Y, Lit<1>>, R>(x, Add(y, Lit<1>()), r) {}
+        IsLessOrEqual(R r, X x, Y y) : IsLess<R, X, Add<Y, Lit<1>>>(r, x, Add(y, Lit<1>())) {}
     };
 
 
     template<IntVar X, IntVar Y>
-    class LessOrEqual : public IsLessOrEqual<X, Y, Const<Lit<1>>> {
+    class LessOrEqual : public IsLessOrEqual<Const<Lit<1>>, X, Y> {
     public:
-        LessOrEqual(X x, Y y) : IsLessOrEqual<X, Y, Const<Lit<1>>>(x, y, Const(Lit<1>())) {}
+        LessOrEqual(X x, Y y) : IsLessOrEqual<Const<Lit<1>>, X, Y>(Const(Lit<1>()), x, y) {}
     };
 
     template<IntVar X, IntVar Y>

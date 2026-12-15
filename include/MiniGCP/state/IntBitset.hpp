@@ -426,6 +426,17 @@ namespace cp {
             }
         }
 
+        /**
+         * @brief Add an offset to the pointer
+         * @param offset The offset
+         * @return The new pointer
+         */
+        IntBitsetPtr offset(uint32_t offset) const {
+            IntBitsetPtr result = *this;
+            result.index += offset * stride;
+            return result;
+        }
+
         IntBitset operator[](uint32_t i) const {
             return IntBitset(index + i * stride);
         }

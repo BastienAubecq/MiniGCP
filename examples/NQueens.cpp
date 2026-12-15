@@ -6,47 +6,55 @@ using namespace cp;
 
 
 /**
- * @brief Get a model for an NQueens problem instance
- * @param n Number of queens
+ * @brief NQueens problem
+ * https://www.csplib.org/Problems/prob054/
  */
-static auto getNQueensModel(uint32_t n) {
-    Constraints<
-        AllDifferentFWC<IntBitsetPtr>,
-        AllDifferentFWC<AddVec<IntBitsetPtr, Range>>,
-        AllDifferentFWC<AddVec<NegVec<IntBitsetPtr>, Range>>
-    > constraints;
+class NQueens {
+public:
+    uint32_t n;
 
-    Allocator allocator;
-    IntBitsetPtr variables(allocator, n, n);
-    constraints.add(AllDifferentFWC(allocator, variables, n));
-    constraints.add(AllDifferentFWC(allocator, variables + Range(), n));
-    constraints.add(AllDifferentFWC(allocator, -variables + Range(), n));
-    return Model(allocator, constraints, Satisfaction(), variables, n);
-}
+    explicit NQueens(uint32_t n) : n(n) {}
 
+    /**
+     * @brief Get a CP model for the NQueens instance
+     */
+    auto model() const {
+        Constraints<
+            AllDifferentFWC<IntBitsetPtr>,
+            AllDifferentFWC<AddVec<IntBitsetPtr, Range>>,
+            AllDifferentFWC<AddVec<NegVec<IntBitsetPtr>, Range>>
+        > constraints;
 
-/**
- * @brief Get a model for an NQueens problem instance.
- * The problem is decomposed into binary constraints.
- * @param n Number of queens
- */
-static auto getNQueensBinaryModel(uint32_t n) {
-    Constraints<
-        NotEqual<IntBitset, IntBitset>,
-        NotEqual<Add<IntBitset, int32_t>, Add<IntBitset, int32_t>>
-    > constraints;
-
-    Allocator allocator;
-    IntBitsetPtr variables(allocator, n, n);
-    for (int32_t i = 0; i < n; i++) {
-        for (int32_t j = 0; j < i; j++) {
-            constraints.add(variables[i] != variables[j]);
-            constraints.add(variables[i] + i != variables[j] + j);
-            constraints.add(variables[i] - i != variables[j] - j);
-        }
+        Allocator allocator;
+        IntBitsetPtr variables(allocator, n, n);
+        constraints.add(AllDifferentFWC(allocator, variables, n));
+        constraints.add(AllDifferentFWC(allocator, variables + Range(), n));
+        constraints.add(AllDifferentFWC(allocator, -variables + Range(), n));
+        return Model(allocator, constraints, Satisfaction(), variables, n);
     }
-    return Model(allocator, constraints, Satisfaction(), variables, n);
-}
+
+    /**
+     * @brief Get a CP model for the NQueens instance.
+     * The problem is decomposed into binary constraints.
+     */
+    auto binaryModel() const {
+        Constraints<
+            NotEqual<IntBitset, IntBitset>,
+            NotEqual<Add<IntBitset, int32_t>, Add<IntBitset, int32_t>>
+        > constraints;
+
+        Allocator allocator;
+        IntBitsetPtr variables(allocator, n, n);
+        for (int32_t i = 0; i < n; i++) {
+            for (int32_t j = 0; j < i; j++) {
+                constraints.add(variables[i] != variables[j]);
+                constraints.add(variables[i] + i != variables[j] + j);
+                constraints.add(variables[i] - i != variables[j] - j);
+            }
+        }
+        return Model(allocator, constraints, Satisfaction(), variables, n);
+    }
+};
 
 
 #ifndef NO_MAIN
@@ -56,17 +64,19 @@ int main(int argc, char const* const* argv) {
         return 1;
     }
 
-    uint32_t n = std::stoi(argv[1]);
-    uint32_t limit = argc == 3 ? std::stoi(argv[2]) : UINT32_MAX;
-    auto model = getNQueensModel(n);
+    NQueens nQueens(std::stoi(argv[1]));
+    auto model = nQueens.binaryModel();
     FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
     EPSSolver solver(model, strategy, params, 10000);
+    uint32_t limit = argc == 3 ? std::stoi(argv[2]) : UINT32_MAX;
     solver.solve(solutionLimit(limit), noLimit);
 
-    for (int32_t s : solver.getSolution()) {
-        cout << s << " ";
+    if (solver.getStatistics().nSolutions > 0) {
+        for (int32_t s : solver.getSolution()) {
+            cout << s << " ";
+        }
+        cout << endl;
     }
-    cout << endl;
 }
 #endif

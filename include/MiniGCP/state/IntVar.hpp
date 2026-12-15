@@ -76,7 +76,7 @@ namespace cp {
      * @brief Integer variable
      */
     template<typename T>
-    concept IntVar = sycl::is_device_copyable_v<T> && requires(T const& var, Context ctx, Allocator& allocator) {
+    concept IntVar = requires(T const& var, Context ctx, Allocator& allocator) {
         { var[ctx] } -> IntVarRef;
         { var[allocator] } -> IntVarRef;
     };
@@ -85,7 +85,7 @@ namespace cp {
      * @brief Integer variable pointer
      */
     template<typename T>
-    concept IntVarPtr = sycl::is_device_copyable_v<T> && requires(T const& ptr, Context ctx, Allocator& allocator, uint32_t i) {
+    concept IntVarPtr = requires(T const& ptr, Context ctx, Allocator& allocator, uint32_t i) {
         { auto(ptr[ctx, i]) } -> IntVar;
         { auto(ptr[allocator, i]) } -> IntVar;
     };

@@ -10,10 +10,10 @@ using namespace cp;
 
 TEST_CASE("IsEqual true update x", "[IsEqual]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     IntInterval x(allocator, -10, 10);
     IntInterval y(allocator, -5, 5);
-    Const<Lit<1>> r({});
-    IsEqual constraint(x, y, r);
+    IsEqual constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -27,10 +27,10 @@ TEST_CASE("IsEqual true update x", "[IsEqual]") {
 
 TEST_CASE("IsEqual true update y", "[IsEqual]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     IntInterval x(allocator, -5, 5);
     IntInterval y(allocator, -10, 10);
-    Const<Lit<1>> r({});
-    IsEqual constraint(x, y, r);
+    IsEqual constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -44,10 +44,10 @@ TEST_CASE("IsEqual true update y", "[IsEqual]") {
 
 TEST_CASE("IsEqual false update x", "[IsEqual]") {
     Allocator allocator;
+    Const<Lit<0>> r({});
     IntBitset x(allocator, 10);
     Const<Lit<5>> y({});
-    Const<Lit<0>> r({});
-    IsEqual constraint(x, y, r);
+    IsEqual constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -60,10 +60,10 @@ TEST_CASE("IsEqual false update x", "[IsEqual]") {
 
 TEST_CASE("IsEqual false update y", "[IsEqual]") {
     Allocator allocator;
+    Const<Lit<0>> r({});
     Const<Lit<5>> x({});
     IntBitset y(allocator, 10);
-    Const<Lit<0>> r({});
-    IsEqual constraint(x, y, r);
+    IsEqual constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -76,10 +76,10 @@ TEST_CASE("IsEqual false update y", "[IsEqual]") {
 
 TEST_CASE("IsEqual set true", "[IsEqual]") {
     Allocator allocator;
+    Bool r(allocator);
     Const<Lit<5>> x({});
     Const<Lit<5>> y({});
-    Bool r(allocator);
-    IsEqual constraint(x, y, r);
+    IsEqual constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -89,27 +89,47 @@ TEST_CASE("IsEqual set true", "[IsEqual]") {
     REQUIRE(r[allocator].value() == true);
 }
 
-TEST_CASE("IsEqual set false", "[IsEqual]") {
+TEST_CASE("IsEqual set false bounds", "[IsEqual]") {
     Allocator allocator;
+    Bool r1(allocator), r2(allocator);
     IntInterval x(allocator, 5);
     IntInterval y(allocator, 5, 10);
-    Bool r(allocator);
-    IsEqual constraint(x, y, r);
+    IsEqual constraint1(r1, x, y);
+    IsEqual constraint2(r2, y, x);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
-        return constraint.propagate(ctx);
+        return constraint1.propagate(ctx) & constraint2.propagate(ctx);
     })[0];
 
     REQUIRE(c == DomainChange::changed);
-    REQUIRE(r[allocator].value() == false);
+    REQUIRE(r1[allocator].value() == false);
+    REQUIRE(r2[allocator].value() == false);
+}
+
+TEST_CASE("IsEqual set false fixed", "[IsEqual]") {
+    Allocator allocator;
+    Bool r1(allocator), r2(allocator);
+    Const<Lit<5>> x({});
+    IntBitset y(allocator, 10);
+    y[allocator].remove(5);
+    IsEqual constraint1(r1, x, y);
+    IsEqual constraint2(r2, y, x);
+
+    DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
+        return constraint1.propagate(ctx) & constraint2.propagate(ctx);
+    })[0];
+
+    REQUIRE(c == DomainChange::changed);
+    REQUIRE(r1[allocator].value() == false);
+    REQUIRE(r2[allocator].value() == false);
 }
 
 TEST_CASE("IsEqual no change", "[IsEqual]") {
     Allocator allocator;
+    Bool r(allocator);
     IntInterval x(allocator, 5);
     IntInterval y(allocator, 4, 10);
-    Bool r(allocator);
-    IsEqual constraint(x, y, r);
+    IsEqual constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);
@@ -120,10 +140,10 @@ TEST_CASE("IsEqual no change", "[IsEqual]") {
 
 TEST_CASE("IsEqual inconsistency", "[IsEqual]") {
     Allocator allocator;
+    Const<Lit<1>> r({});
     IntInterval x(allocator, 5);
     IntInterval y(allocator, 5, 10);
-    Const<Lit<1>> r({});
-    IsEqual constraint(x, y, r);
+    IsEqual constraint(r, x, y);
 
     DomainChange c = runOnDevice<DomainChange>(allocator, 1, [=](Context ctx) {
         return constraint.propagate(ctx);

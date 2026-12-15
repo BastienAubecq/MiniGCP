@@ -36,6 +36,17 @@ namespace cp {
             std::copy(values.begin(), values.end(), (*this)[allocator]);
         }
 
+        /**
+         * @brief Add an offset to the pointer
+         * @param offset The offset
+         * @return The new pointer
+         */
+        Ptr offset(uint32_t offset) const {
+            Ptr result = *this;
+            result.index += offset * sizeof(T);
+            return result;
+        }
+
         T* operator[](Context ctx) const {
             return ctx.getData<T, scope>(index);
         }
@@ -128,7 +139,7 @@ namespace cp {
      * @brief Pointer in a context
      */
     template<typename T>
-    concept ContextPtr = sycl::is_device_copyable_v<T> && requires(T const& ptr, Context ctx, Allocator& allocator, uint32_t i) {
+    concept ContextPtr = requires(T const& ptr, Context ctx, Allocator& allocator, uint32_t i) {
         ptr[ctx, i];
         ptr[allocator, i];
     };

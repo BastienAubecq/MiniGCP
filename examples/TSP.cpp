@@ -18,6 +18,11 @@ public:
     uint32_t n;
     vector<int32_t> distances;
 
+    int32_t distance(uint32_t i, uint32_t j) const {
+        return distances[i * n + j];
+    }
+
+
     /**
      * @brief Generate a random TSP instance in a 2D grid
      * @param n Number of cities
@@ -59,14 +64,14 @@ public:
 
 
     /**
-     * @brief Get a model for the TSP instance
+     * @brief Get a CP model for the TSP instance
      */
     auto model() const {
         Constraints<
             AllDifferentFWC<IntBitsetPtr>,
             Circuit<IntBitsetPtr>,
-            Element1D<IntBitset, IntInterval>,
-            Sum<IntIntervalPtr, IntInterval>
+            Element1D<IntInterval, IntBitset>,
+            Sum<IntInterval, IntIntervalPtr>
         > constraints;
 
         Allocator allocator;
@@ -77,17 +82,12 @@ public:
         IntIntervalPtr cost(allocator, n);
         for (uint32_t i = 0; i < n; i++) {
             Ptr<int32_t> distancesPtr(allocator, span(distances.data() + i * n, n));
-            constraints.add(Element1D(allocator, distancesPtr, n, succ[i], cost[i]));
+            constraints.add(Element1D(allocator, distancesPtr, n, cost[i], succ[i]));
         }
 
         IntInterval objective(allocator);
-        constraints.add(Sum(allocator, cost, n, objective));
+        constraints.add(Sum(allocator, objective, cost, n));
         return Model(allocator, constraints, Minimization(objective), succ, n);
-    }
-
-
-    int32_t distance(uint32_t i, uint32_t j) const {
-        return distances[i * n + j];
     }
 };
 
@@ -106,9 +106,11 @@ int main(int argc, char const* const* argv) {
     EPSSolver solver(model, strategy, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
-    for (int32_t s : solver.getSolution()) {
-        cout << s << " ";
+    if (solver.getStatistics().nSolutions > 0) {
+        for (int32_t s : solver.getSolution()) {
+            cout << s << " ";
+        }
+        cout << endl;
     }
-    cout << endl;
 }
 #endif

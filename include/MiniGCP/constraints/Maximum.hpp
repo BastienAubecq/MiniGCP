@@ -14,19 +14,19 @@
 namespace cp {
 
     /**
-     * @brief Constraint : $\max_i x_i = y$.
+     * @brief Constraint : $y = \max_i x_i$.
      * Bound consistency.
-     * @tparam X Type of x
      * @tparam Y Type of y
+     * @tparam X Type of x
      * @tparam parallel Whether to parallelize the propagation.
      */
-    template<IntVarPtr X, IntVar Y, bool _parallel = true>
+    template<IntVar Y, IntVarPtr X, bool _parallel = true>
     class Maximum {
     public:
         constexpr static bool parallel = _parallel;
 
-        Maximum(Allocator& allocator, X x, uint32_t n, Y y) :
-            x(x), n(n), y(y),
+        Maximum(Allocator& allocator, Y y, X x, uint32_t n) :
+            y(y), x(x), n(n),
             notFixed(allocator, n),
             nFixed(allocator, 0),
             maxFixed(allocator, std::numeric_limits<int32_t>::min()) {
@@ -138,17 +138,17 @@ namespace cp {
 
 
     private:
+        [[no_unique_address]] Y y;
         X x;
         uint32_t n;
-        [[no_unique_address]] Y y;
         Ptr<uint32_t, Scope::local> notFixed; // Indices of the unfixed variables
         Ref<uint32_t, Scope::state> nFixed; // Number of unfixed variables
         Ref<int32_t, Scope::state> maxFixed; // Max of the unfixed variables
     };
 
 
-    template<IntVarPtr X, IntVar Y>
-    using MaximumSeq = Maximum<X, Y, false>;
+    template<IntVar Y, IntVarPtr X>
+    using MaximumSeq = Maximum<Y, X, false>;
 
 }
 
