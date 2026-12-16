@@ -93,29 +93,23 @@ namespace cp {
             int32_t yMax = y[ctx].max();
             for (uint32_t b = nFixed; b < n; b += ctx.item.get_local_range(0)) {
                 uint32_t i = b + ctx.item.get_local_id(0);
+                uint32_t j = 0;
+                bool fixed = false;
                 if (i < n) {
-                    maxMin = std::max(maxMin, x[ctx, notFixed[i]][ctx].min());
-                    maxMax = std::max(maxMax, x[ctx, notFixed[i]][ctx].max());
-                    change |= x[ctx, notFixed[i]][ctx].removeAbove(yMax);
-                }
-
-                // Swap fixed variables sequentially
-                std::optional<int32_t> fixed;
-                do {
-                    bool broadcast = i >= nFixed && i < n &&
-                        (x[ctx, notFixed[i]][ctx].value() || x[ctx, notFixed[i]][ctx].max() < yMin);
-                    fixed = groupBroadcastAny(ctx, broadcast ? std::optional(i) : std::nullopt);
-
-                    if (fixed) {
-                        if (ctx.item.get_local_id(0) == 0) {
-                            std::swap(notFixed[nFixed], notFixed[*fixed]);
-                            maxFixed = std::max(maxFixed, x[ctx, notFixed[nFixed]][ctx].max());
-                        }
-                        nFixed++;
-                        sycl::group_barrier(ctx.item.get_group());
+                    j = notFixed[i];
+                    int32_t min = x[ctx, j][ctx].min();
+                    int32_t max = x[ctx, j][ctx].max();
+                    maxMin = std::max(maxMin, min);
+                    maxMax = std::max(maxMax, max);
+                    change |= x[ctx, j][ctx].removeAbove(yMax);
+                    if (min == max || max < yMin) {
+                        fixed = true;
+                        maxFixed = std::max(maxFixed, max);
                     }
-                } while (fixed);
+                }
+                nFixed += groupSwap(ctx, notFixed, nFixed, b, j, fixed);
             }
+            maxFixed = sycl::reduce_over_group(ctx.item.get_group(), maxFixed, sycl::maximum<int32_t>());
             maxMin = sycl::reduce_over_group(ctx.item.get_group(), maxMin, sycl::maximum<int32_t>());
             maxMax = sycl::reduce_over_group(ctx.item.get_group(), maxMax, sycl::maximum<int32_t>());
 

@@ -1,6 +1,7 @@
 #ifndef MINIGCP_SUM
 #define MINIGCP_SUM
 
+#include <algorithm>
 #include <utility>
 #include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/utils.hpp"
@@ -81,37 +82,32 @@ namespace cp {
         DomainChange propagate(Context ctx) const requires parallel {
             uint32_t nFixed = this->nFixed[ctx];
             uint32_t* notFixed = this->notFixed[ctx];
-            int32_t sumFixed = this->sumFixed[ctx];
+            int32_t sumFixed = ctx.item.get_local_id(0) == 0 ? this->sumFixed[ctx] : 0;
             
             // Get sum of min and max values of x
-            int32_t sumMin = ctx.item.get_local_id(0) == 0 ? sumFixed : 0;
-            int32_t sumMax = ctx.item.get_local_id(0) == 0 ? sumFixed : 0;
+            int32_t sumMin = sumFixed;
+            int32_t sumMax = sumFixed;
             for (uint32_t b = nFixed; b < n; b += ctx.item.get_local_range(0)) {
                 uint32_t i = b + ctx.item.get_local_id(0);
+                uint32_t j = 0;
+                bool fixed = false;
                 if (i < n) {
-                    sumMin += x[ctx, notFixed[i]][ctx].min();
-                    sumMax += x[ctx, notFixed[i]][ctx].max();
-                }
-
-                // Swap fixed variables sequentially
-                std::optional<uint32_t> fixed;
-                do {
-                    bool broadcast = i >= nFixed && i < n && x[ctx, notFixed[i]][ctx].value();
-                    fixed = groupBroadcastAny(ctx, broadcast ? std::optional(i) : std::nullopt);
-
-                    if (fixed) {
-                        if (ctx.item.get_local_id(0) == 0) {
-                            std::swap(notFixed[nFixed], notFixed[*fixed]);
-                            sumFixed += *x[ctx, notFixed[nFixed]][ctx].value();
-                        }
-                        nFixed++;
-                        sycl::group_barrier(ctx.item.get_group());
+                    j = notFixed[i];
+                    int32_t min = x[ctx, j][ctx].min();
+                    int32_t max = x[ctx, j][ctx].max();
+                    sumMin += min;
+                    sumMax += max;
+                    if (min == max) {
+                        fixed = true;
+                        sumFixed += min;
                     }
-                } while (fixed);
+                }
+                nFixed += groupSwap(ctx, notFixed, nFixed, b, j, fixed);
             }
 
             // Update min and max values
             DomainChange change = DomainChange::none;
+            sumFixed = sycl::reduce_over_group(ctx.item.get_group(), sumFixed, sycl::plus<int32_t>());
             sumMin = sycl::reduce_over_group(ctx.item.get_group(), sumMin, sycl::plus<int32_t>());
             sumMax = sycl::reduce_over_group(ctx.item.get_group(), sumMax, sycl::plus<int32_t>());
             if (ctx.item.get_local_id(0) == 0) {

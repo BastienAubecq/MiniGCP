@@ -66,7 +66,7 @@ namespace cp {
                         if (height > capacity) {
                             heightOverload = true;
                         } else {
-                            auto& var = s[ctx, i][ctx];
+                            auto&& var = s[ctx, i][ctx];
                             int32_t est = var.min();
                             lst = var.max();
                             ect = est + dur;
@@ -177,7 +177,7 @@ namespace cp {
                     int32_t height = c[ctx, i];
                     if (dur <= 0 || height <= 0) continue;
 
-                    auto& var = s[ctx, i][ctx];
+                    auto&& var = s[ctx, i][ctx];
                     int32_t est = var.min();
                     int32_t lst = var.max();
                     if (est == lst) continue;

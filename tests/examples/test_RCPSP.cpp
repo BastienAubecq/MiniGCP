@@ -72,7 +72,7 @@ TEST_CASE("RCPSP statistics", "[RCPSP][example]") {
 TEST_CASE("RCPSP_binary feasible", "[RCPSP_binary][example]") {
     for (uint32_t nAct = 10; nAct <= 50; nAct += 10) {
         RCPSP rcpsp(nAct, 4, nAct);
-        auto model = rcpsp.model();
+        auto model = rcpsp.binaryModel();
         MinFirst strategy(model.variables, model.n);
         DFSSolver solver(model, strategy, testParams);
         solver.solve([](SearchStatistics stats) {
@@ -86,7 +86,7 @@ TEST_CASE("RCPSP_binary feasible", "[RCPSP_binary][example]") {
 
 TEST_CASE("RCPSP_binary statistics", "[RCPSP_binary][example]") {
     RCPSP rcpsp("../../data/RCPSP/j30_1_1.rcp");
-    auto model = rcpsp.model();
+    auto model = rcpsp.binaryModel();
     MinFirst strategy(model.variables, model.n);
     DFSSolver solver(model, strategy, testParams);
     solver.solve(noLimit, noLimit);
