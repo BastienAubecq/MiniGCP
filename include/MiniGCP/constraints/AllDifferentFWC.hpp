@@ -22,9 +22,9 @@ namespace cp {
         constexpr static bool parallel = _parallel;
 
         AllDifferentFWC(Allocator& allocator, X x, uint32_t n) :
-            x(x), n(n),
+            x(x),
             notFixed(allocator, n),
-            nFixed(allocator, 0) {
+            n(allocator, n) {
             for (uint32_t i = 0; i < n; i++) {
                 notFixed[allocator, i] = i;
             }
@@ -32,45 +32,46 @@ namespace cp {
 
 
         DomainChange propagate(Context ctx) const requires (!parallel) {
-            uint32_t nFixed = this->nFixed[ctx];
+            uint32_t n = this->n[ctx];
             uint32_t* notFixed = this->notFixed[ctx];
             DomainChange change = DomainChange::none;
 
-            for (uint32_t i = nFixed; i < n; i++) {
+            for (uint32_t i = 0; i < n; i++) {
                 std::optional<int32_t> v = x[ctx, notFixed[i]][ctx].value();
                 if (v) {
-                    std::swap(notFixed[nFixed++], notFixed[i]);
-                    for (uint32_t j = nFixed; j < n; j++) {
+                    std::swap(notFixed[--n], notFixed[i--]);
+                    for (uint32_t j = 0; j < n; j++) {
                         change |= x[ctx, notFixed[j]][ctx].remove(*v);
                     }
                 }
             }
 
-            this->nFixed[ctx] = nFixed;
+            this->n[ctx] = n;
             return change;
         }
 
 
         DomainChange propagate(Context ctx) const requires parallel {
-            uint32_t nFixed = this->nFixed[ctx];
+            uint32_t n = this->n[ctx];
             uint32_t* notFixed = this->notFixed[ctx];
             DomainChange change = DomainChange::none;
 
-            for (uint32_t b = nFixed; b < n; b += ctx.item.get_local_range(0)) {
+            for (uint32_t b = 0; b < n; b += ctx.item.get_local_range(0)) {
                 uint32_t i = b + ctx.item.get_local_id(0);
                 std::optional<uint32_t> fixed;
                 do {
                     // Broadcast any fixed variable
-                    bool broadcast = i >= nFixed && i < n && x[ctx, notFixed[i]][ctx].value();
+                    bool broadcast = i < n && x[ctx, notFixed[i]][ctx].value();
                     fixed = groupBroadcastAny(ctx, broadcast ? std::optional(i) : std::nullopt);
                     
                     if (fixed) {
-                        if (ctx.item.get_local_id(0) == 0) std::swap(notFixed[nFixed], notFixed[*fixed]);
+                        n--;
+                        if (ctx.item.get_local_id(0) == 0) std::swap(notFixed[*fixed], notFixed[n]);
                         sycl::group_barrier(ctx.item.get_group());
 
                         // Remove fixed value from other x
-                        int32_t v = x[ctx, notFixed[nFixed++]][ctx].min();
-                        for (uint32_t j = nFixed + ctx.item.get_local_id(0); j < n; j += ctx.item.get_local_range(0)) {
+                        int32_t v = x[ctx, notFixed[n]][ctx].min();
+                        for (uint32_t j = ctx.item.get_local_id(0); j < n; j += ctx.item.get_local_range(0)) {
                             change |= x[ctx, notFixed[j]][ctx].remove(v);
                         }
                         sycl::group_barrier(ctx.item.get_group());
@@ -78,16 +79,15 @@ namespace cp {
                 } while (fixed);
             }
             
-            if (ctx.item.get_local_id(0) == 0) this->nFixed[ctx] = nFixed;
+            if (ctx.item.get_local_id(0) == 0) this->n[ctx] = n;
             return change;
         }
 
 
     private:
         X x;
-        uint32_t n;
         Ptr<uint32_t, Scope::local> notFixed; // Indices of the unfixed variables
-        Ref<uint32_t, Scope::state> nFixed; // Number of unfixed variables
+        Ref<uint32_t, Scope::state> n; // Number of unfixed variables
     };
 
 

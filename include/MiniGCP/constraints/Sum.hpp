@@ -25,9 +25,9 @@ namespace cp {
         constexpr static bool parallel = _parallel;
 
         Sum(Allocator& allocator, Y y, X x, uint32_t n) :
-            y(y), x(x), n(n),
+            y(y), x(x),
             notFixed(allocator, n),
-            nFixed(allocator, 0),
+            n(allocator, n),
             sumFixed(allocator, 0) {
             int32_t sumMin = 0;
             int32_t sumMax = 0;
@@ -42,20 +42,20 @@ namespace cp {
 
 
         DomainChange propagate(Context ctx) const requires (!parallel) {
-            uint32_t nFixed = this->nFixed[ctx];
+            uint32_t n = this->n[ctx];
             int32_t sumFixed = this->sumFixed[ctx];
             uint32_t* notFixed = this->notFixed[ctx];
             
             // Get sum of min and max values of x
             int32_t sumMin = sumFixed;
             int32_t sumMax = sumFixed;
-            for (uint32_t i = nFixed; i < n; i++) {
+            for (uint32_t i = 0; i < n; i++) {
                 int32_t min = x[ctx, notFixed[i]][ctx].min();
                 int32_t max = x[ctx, notFixed[i]][ctx].max();
                 sumMin += min;
                 sumMax += max;
                 if (min == max) {
-                    std::swap(notFixed[nFixed++], notFixed[i]);
+                    std::swap(notFixed[i--], notFixed[--n]);
                     sumFixed += min;
                 }
             }
@@ -66,28 +66,28 @@ namespace cp {
             change |= y[ctx].removeAbove(sumMax);
             sumMin -= y[ctx].max();
             sumMax -= y[ctx].min();
-            for (uint32_t i = nFixed; i < n; i++) {
+            for (uint32_t i = 0; i < n; i++) {
                 int32_t min = x[ctx, notFixed[i]][ctx].min();
                 int32_t max = x[ctx, notFixed[i]][ctx].max();
                 change |= x[ctx, notFixed[i]][ctx].removeBelow(-(sumMax - max));
                 change |= x[ctx, notFixed[i]][ctx].removeAbove(-(sumMin - min));
             }
 
-            this->nFixed[ctx] = nFixed;
+            this->n[ctx] = n;
             this->sumFixed[ctx] = sumFixed;
             return change;
         }
 
 
         DomainChange propagate(Context ctx) const requires parallel {
-            uint32_t nFixed = this->nFixed[ctx];
+            uint32_t n = this->n[ctx];
             uint32_t* notFixed = this->notFixed[ctx];
             int32_t sumFixed = ctx.item.get_local_id(0) == 0 ? this->sumFixed[ctx] : 0;
             
             // Get sum of min and max values of x
             int32_t sumMin = sumFixed;
             int32_t sumMax = sumFixed;
-            for (uint32_t b = nFixed; b < n; b += ctx.item.get_local_range(0)) {
+            for (uint32_t b = 0; b < n; b += ctx.item.get_local_range(0)) {
                 uint32_t i = b + ctx.item.get_local_id(0);
                 uint32_t j = 0;
                 bool fixed = false;
@@ -102,7 +102,9 @@ namespace cp {
                         sumFixed += min;
                     }
                 }
-                nFixed += groupSwap(ctx, notFixed, nFixed, b, j, fixed);
+                uint32_t nFixed = groupSwap(ctx, notFixed, b, n, j, fixed);
+                n -= nFixed;
+                b -= nFixed;
             }
 
             // Update min and max values
@@ -117,7 +119,7 @@ namespace cp {
             sycl::group_barrier(ctx.item.get_group());
             sumMin -= y[ctx].max();
             sumMax -= y[ctx].min();
-            for (uint32_t i = nFixed + ctx.item.get_local_id(0); i < n; i += ctx.item.get_local_range(0)) {
+            for (uint32_t i = ctx.item.get_local_id(0); i < n; i += ctx.item.get_local_range(0)) {
                 int32_t min = x[ctx, notFixed[i]][ctx].min();
                 int32_t max = x[ctx, notFixed[i]][ctx].max();
                 change |= x[ctx, notFixed[i]][ctx].removeBelow(-(sumMax - max));
@@ -125,7 +127,7 @@ namespace cp {
             }
 
             if (ctx.item.get_local_id(0) == 0) {
-                this->nFixed[ctx] = nFixed;
+                this->n[ctx] = n;
                 this->sumFixed[ctx] = sumFixed;
             }
             return change;
@@ -135,9 +137,8 @@ namespace cp {
     private:
         [[no_unique_address]] Y y;
         X x;
-        uint32_t n;
         Ptr<uint32_t, Scope::local> notFixed; // Indices of the unfixed variables
-        Ref<uint32_t, Scope::state> nFixed; // Number of unfixed variables
+        Ref<uint32_t, Scope::state> n; // Number of unfixed variables
         Ref<int32_t, Scope::state> sumFixed; // Sum of the unfixed variables
     };
 

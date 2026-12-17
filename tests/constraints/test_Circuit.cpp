@@ -55,8 +55,8 @@ TEST_CASE("CircuitSeq few cycles", "[CircuitSeq]") {
 TEST_CASE("CircuitSeq full cycle", "[CircuitSeq]") {
     Allocator allocator;
     IntBitsetPtr x(allocator, 10, 10);
-    for (int i = 0; i < 9; i++) {
-        x[allocator, i][allocator].fix(i + 1);
+    for (int i = 0; i < 10; i++) {
+        x[allocator, i][allocator].fix((i + 1) % 10);
     }
     CircuitSeq constraint(allocator, x, 10);
 
@@ -115,8 +115,8 @@ TEST_CASE("Circuit few cycles", "[Circuit]") {
 TEST_CASE("Circuit full cycle", "[Circuit]") {
     Allocator allocator;
     IntBitsetPtr x(allocator, 10, 10);
-    for (int i = 0; i < 9; i++) {
-        x[allocator, i][allocator].fix(i + 1);
+    for (int i = 0; i < 10; i++) {
+        x[allocator, i][allocator].fix((i + 1) % 10);
     }
     Circuit constraint(allocator, x, 10);
 

@@ -57,36 +57,29 @@ namespace cp {
 
 
     /**
-     * @brief Write the values provided by the threads in contiguous locations in an array.
-     * Move the overridden values forward in the array to the locations corresponding to the threads that provided a value.
+     * @brief Remove some values in a reversible list by swapping them with values at the end
      * @param ctx Current context
-     * @param array The array
-     * @param dst Index of the first destination location.
-     * @param src Index of the location corresponding to the first thread.
-     * [src] must be greater than [dst].
+     * @param list The list
+     * @param index Index of the first thread's value
+     * @param size Current size of the list
      * @param value Current thread's value
      * @param swap Whether the current thread's value must be swapped
      * @return Number of values that were swapped
      */
     template<typename T>
-    inline uint32_t groupSwap(Context ctx, T* array, uint32_t dst, uint32_t src, T value, bool swap) {
-        uint32_t i = src + ctx.item.get_local_id(0);
-        uint32_t nBefore = sycl::exclusive_scan_over_group(ctx.item.get_group(), static_cast<uint32_t>(swap), sycl::plus<uint32_t>());
-        uint32_t nTotal = sycl::group_broadcast(ctx.item.get_group(), nBefore + static_cast<uint32_t>(swap), ctx.item.get_local_range(0) - 1);
-        uint32_t swapIdx = dst + nBefore;
-        uint32_t swapEnd = dst + nTotal;
-        if (i < swapEnd) {
+    inline uint32_t groupSwap(Context ctx, T* list, uint32_t index, uint32_t size, T value, bool swap) {
+        uint32_t nBefore = sycl::inclusive_scan_over_group(ctx.item.get_group(), static_cast<uint32_t>(swap), sycl::plus<uint32_t>());
+        uint32_t nTotal = sycl::group_broadcast(ctx.item.get_group(), nBefore, ctx.item.get_local_range(0) - 1);
+        uint32_t i = index + ctx.item.get_local_id(0);
+        if (i < size) {
+            uint32_t dst;
             if (swap) {
-                T x = array[swapIdx];
-                array[swapIdx] = value;
-                if (swapIdx < src) array[swapEnd - 1 - ctx.item.get_local_id(0)] = x;
+                uint32_t batchEnd = index + ctx.item.get_local_range(0);
+                dst = size - nBefore;
+                if (dst >= batchEnd) list[batchEnd - nTotal + nBefore - 1] = list[dst];
             }
-            else array[swapEnd - 1 - ctx.item.get_local_id(0) + nBefore - std::min(nBefore, src - dst)] = value;
-        }
-        sycl::group_barrier(ctx.item.get_group());
-        if (swap && i >= swapEnd) {
-            array[i] = array[swapIdx];
-            array[swapIdx] = value;
+            else dst = i - nBefore;
+            list[dst] = value;
         }
         return nTotal;
     }

@@ -26,9 +26,9 @@ namespace cp {
         constexpr static bool parallel = _parallel;
 
         Maximum(Allocator& allocator, Y y, X x, uint32_t n) :
-            y(y), x(x), n(n),
+            y(y), x(x),
             notFixed(allocator, n),
-            nFixed(allocator, 0),
+            n(allocator, n),
             maxFixed(allocator, std::numeric_limits<int32_t>::min()) {
             int32_t maxMin = std::numeric_limits<int32_t>::min();
             int32_t maxMax = std::numeric_limits<int32_t>::min();
@@ -43,7 +43,7 @@ namespace cp {
 
 
         DomainChange propagate(Context ctx) const requires (!parallel) {
-            uint32_t nFixed = this->nFixed[ctx];
+            uint32_t n = this->n[ctx];
             int32_t maxFixed = this->maxFixed[ctx];
             uint32_t* notFixed = this->notFixed[ctx];
             DomainChange change = DomainChange::none;
@@ -53,14 +53,14 @@ namespace cp {
             int32_t maxMax = maxFixed;
             int32_t yMin = y[ctx].min();
             int32_t yMax = y[ctx].max();
-            for (uint32_t i = nFixed; i < n; i++) {
+            for (uint32_t i = 0; i < n; i++) {
                 int32_t min = x[ctx, notFixed[i]][ctx].min();
                 int32_t max = x[ctx, notFixed[i]][ctx].max();
                 change |= x[ctx, notFixed[i]][ctx].removeAbove(yMax);
                 maxMin = std::max(maxMin, min);
                 maxMax = std::max(maxMax, max);
                 if (min == max || max < yMin) { // Don't process again if fixed or outside the range y
-                    std::swap(notFixed[nFixed++], notFixed[i]);
+                    std::swap(notFixed[i--], notFixed[--n]);
                     maxFixed = std::max(maxFixed, max);
                 }
             }
@@ -70,18 +70,18 @@ namespace cp {
             change |= y[ctx].removeAbove(maxMax);
 
             // y = x_i if x_i is the only variable inside the range of y
-            if (nFixed == n - 1 && maxFixed < yMin) {
-                change |= x[ctx, notFixed[n - 1]][ctx].removeBelow(yMin);
+            if (n == 1 && maxFixed < yMin) {
+                change |= x[ctx, notFixed[0]][ctx].removeBelow(yMin);
             }
 
-            this->nFixed[ctx] = nFixed;
+            this->n[ctx] = n;
             this->maxFixed[ctx] = maxFixed;
             return change;
         }
 
 
         DomainChange propagate(Context ctx) const requires parallel {
-            uint32_t nFixed = this->nFixed[ctx];
+            uint32_t n = this->n[ctx];
             int32_t maxFixed = this->maxFixed[ctx];
             uint32_t* notFixed = this->notFixed[ctx];
             DomainChange change = DomainChange::none;
@@ -91,7 +91,7 @@ namespace cp {
             int32_t maxMax = maxFixed;
             int32_t yMin = y[ctx].min();
             int32_t yMax = y[ctx].max();
-            for (uint32_t b = nFixed; b < n; b += ctx.item.get_local_range(0)) {
+            for (uint32_t b = 0; b < n; b += ctx.item.get_local_range(0)) {
                 uint32_t i = b + ctx.item.get_local_id(0);
                 uint32_t j = 0;
                 bool fixed = false;
@@ -107,7 +107,9 @@ namespace cp {
                         maxFixed = std::max(maxFixed, max);
                     }
                 }
-                nFixed += groupSwap(ctx, notFixed, nFixed, b, j, fixed);
+                uint32_t nFixed = groupSwap(ctx, notFixed, b, n, j, fixed);
+                n -= nFixed;
+                b -= nFixed;
             }
             maxFixed = sycl::reduce_over_group(ctx.item.get_group(), maxFixed, sycl::maximum<int32_t>());
             maxMin = sycl::reduce_over_group(ctx.item.get_group(), maxMin, sycl::maximum<int32_t>());
@@ -119,11 +121,11 @@ namespace cp {
                 change |= y[ctx].removeAbove(maxMax);
 
                 // y = x_i if x_i is the only variable inside the range of y
-                if (nFixed == n - 1 && maxFixed < y[ctx].min()) {
-                    change |= x[ctx, notFixed[n - 1]][ctx].removeBelow(yMin);
+                if (n == 1 && maxFixed < y[ctx].min()) {
+                    change |= x[ctx, notFixed[0]][ctx].removeBelow(yMin);
                 }
 
-                this->nFixed[ctx] = nFixed;
+                this->n[ctx] = n;
                 this->maxFixed[ctx] = maxFixed;
             }
 
@@ -134,9 +136,8 @@ namespace cp {
     private:
         [[no_unique_address]] Y y;
         X x;
-        uint32_t n;
         Ptr<uint32_t, Scope::local> notFixed; // Indices of the unfixed variables
-        Ref<uint32_t, Scope::state> nFixed; // Number of unfixed variables
+        Ref<uint32_t, Scope::state> n; // Number of unfixed variables
         Ref<int32_t, Scope::state> maxFixed; // Max of the unfixed variables
     };
 
