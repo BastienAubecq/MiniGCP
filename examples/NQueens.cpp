@@ -65,7 +65,7 @@ int main(int argc, char const* const* argv) {
     }
 
     NQueens nQueens(std::stoi(argv[1]));
-    auto model = nQueens.binaryModel();
+    auto model = nQueens.model();
     FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
     EPSSolver solver(model, strategy, params, 10000);

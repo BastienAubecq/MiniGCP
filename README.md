@@ -1,158 +1,38 @@
 # MiniGCP
 
-**MiniGCP** is a generic header-only C++23 Constraint Programming (CP) solver built on [SYCL](https://www.khronos.org/sycl/) for execution on both GPUs (e.g. NVIDIA, AMD, Intel, Apple Silicon) and CPUs (via OpenMP or OpenCL).
+MiniGCP is a generic, header-only, C++23 constraint programming solver that can be executed on any CPU or GPU using [SYCL](https://www.khronos.org/sycl/).
 
----
+## Dependencies
 
-## Features & Architecture
+- A SYCL compiler, for example [AdaptiveCpp](https://github.com/AdaptiveCpp/AdaptiveCpp) or [DPC++](https://www.intel.com/content/www/us/en/developer/tools/oneapi/dpc-compiler.html).
+- [CMake](https://cmake.org/) to compile the examples and tests.
+- [Catch2](https://github.com/catchorg/Catch2) for the tests.
 
-- **Header-Only C++23 Library** (`include/MiniGCP.hpp`): Zero-overhead compile-time polymorphism using C++20/23 concepts and templates instead of virtual dispatch on device kernels.
-- **Three-Tier Memory Model (`Scope`)**:
-  - `Scope::global`: Read-only data shared across all work-groups (e.g., distance matrices, constant tables).
-  - `Scope::local`: Per-work-group non-backtracked scratch state (e.g., sparse-set permutation arrays like `notFixed`). Can be placed in fast GPU work-group local/shared memory (`localLocal = true`).
-  - `Scope::state`: Per-work-group backtrackable state (variable domains, reversible counters). Can be placed in fast GPU work-group local/shared memory (`localState = true`) and copied to/from the global trails stack on `push`/`pop`.
-- **Variables & Views (`include/MiniGCP/state/`)**:
-  - `IntBitset` / `IntBitsetPtr`: Domain represented as a 32-bit word bitset with `[min, max, size]` header and lock-free work-group atomic updates.
-  - `IntInterval` / `IntIntervalPtr`: Bound-consistent interval domain `[min, max]`.
-  - `Bool` / `BoolPtr`: Compact boolean domain `{0, 1}`.
-  - Views & constant adapters: `Add` / `AddVec` (`+`, `-`), `Neg` / `NegVec` (`-`), `Const`, `Same`, `Range`.
-- **Constraints (`include/MiniGCP/constraints/`)**:
-  - `AllDifferentFWC` (work-group parallel) & `AllDifferentFWCSeq` (single-thread): Forward-checking `AllDifferent`.
-  - `Circuit` (work-group parallel) & `CircuitSeq` (single-thread): Subtour elimination over successor variables.
-  - `Cumulative` (work-group parallel) & `CumulativeSeq` (single-thread): Time-Table filtering (Gay, Hartert, Schaus, CP 2015) combined with the event-point `Profile` structure (Gingras & Quimper, IJCAI 2016) built in GPU local memory via parallel Bitonic sort and prefix scan.
-  - `Element1D`: 1D array indexing constraint $t[y] = z$ with sorted index bounds filtering.
-  - `IsEqual` : Binary equality $x = y \iff r$.
-  - `IsLess` : Binary comparison $x < y \iff r$.
-  - `IsOr` : Binary OR $x | y \iff r$.
-  - `Maximum` (work-group parallel) & `MaximumSeq` (single-thread): Bound-consistent maximum $\max_i x_i = y$.
-  - `Sum` (work-group parallel) & `SumSeq` (single-thread): Linear bound-consistent sum $\sum_i x_i = y$.
-- **Search & Solvers (`include/MiniGCP/search/`, `include/MiniGCP/solver/`)**:
-  - `FirstFail`: Parallel work-group reduction (`groupArgmin`) selecting the unfixed variable with the smallest domain and branching with `FixRemove` ($x = \min(D(x))$ left, $x \neq \min(D(x))$ right).
-  - `EstFirst`: Parallel work-group reduction (`groupArgmin`) selecting the unfixed task variable with the smallest earliest start time ($\min(D(x))$).
-  - Objectives: `Satisfaction`, `Minimization<IntVar>`, `Maximization<IntVar>`.
-  - `DFSSolver`: Depth-First Search within a single work-group of `groupSize` threads.
-  - `EPSSolver`: Embarrassingly Parallel Search decomposing the top `epsDepth` levels into $2^{\text{epsDepth}}$ subproblems solved dynamically across `nGroups` work-groups.
+## Examples and tests
 
----
-
-## Prerequisites
-
-MiniGCP requires:
-- A C++23-capable LLVM/Clang toolchain
-- [AdaptiveCpp](https://github.com/AdaptiveCpp/AdaptiveCpp) (`acpp`) with its generic SSCP compiler enabled. See [Building & Installing](https://github.com/AdaptiveCpp/AdaptiveCpp/blob/develop/doc/installing.md) for detailed installation instructions depending on your target platform.
-- [CMake](https://cmake.org/) ($\ge 3.20$)
-- [Catch2](https://github.com/catchorg/Catch2) (v3, for unit tests)
-
-Alternatively, any other SYCL compiler can be used, for example [Intel oneAPI DPC++](https://www.intel.com/content/www/us/en/developer/tools/oneapi/dpc-compiler.html).
-
----
-
-## Building & Running the Examples
-
-The `examples/` directory includes:
-- **`NQueens`** (`examples/NQueens.cpp`): Solves the $N$-Queens problem (includes `AllDifferentFWC`, and binary `NotEqual`).
-- **`RCPSP`** (`examples/RCPSP.cpp`): Solves the Resource-Constrained Project Scheduling Problem to optimality using `PrecedenceVec`, `Cumulative`, and `EstFirst`. Benchmark instances (including PSPLib `j30_1_1.rcp`) are provided in `data/RCPSP/`.
-- **`TSP`** (`examples/TSP.cpp`): Solves the Travelling Salesperson Problem to optimality using `AllDifferentFWC`, `Circuit`, `Element1D`, and `Sum`. Benchmark instances are provided in `data/TSP/`.
-- **`Golomb`** (`examples/Golomb.cpp`): Finds a minimum-length Golomb ruler for a given number of marks.
-- **`Langford`** (`examples/Langford.cpp`): Finds a solution to the generalized Langford problem `L(k, n)`.
-- **`BACP`** (`examples/BACP.cpp`): Minimizes the maximum period load; CSPLib instances and 28 converted instances are in `data/BACP/`.
-- **`Square`** (`examples/Square.cpp`): Places squares without overlap in a square board; a CSPLib instance is in `data/Square/`.
-- **`JSP`** (`examples/JSP.cpp`): Minimizes job-shop makespan using either binary disjunctions or `Cumulative`; instances are in `data/JSP/`.
-
-BACP instances start with `nCourses nPeriods minLoad maxLoad minCourses maxCourses`. Each following course row contains its credits, the number of successor courses, and their 1-based course indices.
-
+Build and run the examples :
 ```bash
-mkdir -p examples/build && cd examples/build
+mkdir examples/build
+cd examples/build
 cmake ..
-make -j
+make
+./<NAME_OF_THE_EXAMPLE>
 ```
 
-### Run N-Queens
+Build and run the tests :
 ```bash
-# Find all solutions for N = 12 queens
-./NQueens 12
-
-# Find the first solution for N = 50 queens
-./NQueens 50 1
-```
-Example output (`./NQueens 12`):
-```text
-Solutions: 14200
-Nodes: 232163
-Failures: 101882
-Objective: 0
-Subproblem: 0
-Completed: 1
-11 9 7 1 4 2 0 8 10 5 3 6
-```
-
-### Run TSP
-```bash
-./TSP ../../data/TSP/tsp_15.txt
-./TSP ../../data/TSP/tsp_17.txt
-```
-Example output (`./TSP ../../data/TSP/tsp_15.txt`):
-```text
-Solutions: 64
-Nodes: 7033
-Failures: 3453
-Objective: 291
-Subproblem: 0
-Completed: 1
-10 12 6 5 8 7 4 9 14 13 3 2 0 11 1
-```
-
-### Run RCPSP
-```bash
-./RCPSP ../../data/RCPSP/j30_1_1.rcp
-```
-Example output (`./RCPSP ../../data/RCPSP/j30_1_1.rcp`):
-```text
-Solutions: 3
-Nodes: 125
-Failures: 60
-Objective: 43
-Subproblem: 0
-Completed: 1
-0 8 0 0 10 31 8 4 6 6 16 13 4 15 16 13 23 10 13 25 29 29 36 38 32 25 15 32 18 41 35 43
-```
-
-### Run the additional examples
-```bash
-./Golomb 6
-./Langford 2 7
-./Langford 3 9
-./BACP ../../data/BACP/bacp8.dat
-./Square ../../data/Square/square112.txt
-./JSP ../../data/JSP/ft6.txt binary
-./JSP ../../data/JSP/ft6.txt cumulative
-```
-
----
-
-## Building & Running the Tests
-
-The `tests/` directory contains a comprehensive Catch2 test suite covering variable domains (`Bool`, `IntBitset`, `IntInterval`), constraints (`AllDifferentFWC`, `Circuit`, `Element1D`, `NotEqual`, `Sum`), search strategies (`FirstFail`, `FixRemove`), and end-to-end problem solving (`NQueens`, `TSP`) on the GPU (`sycl::gpu_selector_v` in `tests/utils.hpp`).
-
-The new example tests use the CPU selector and can be run with Intel DPC++:
-```bash
-source /opt/intel/oneapi/setvars.sh
-mkdir -p tests/build-cpu && cd tests/build-cpu
-cmake .. -DCMAKE_CXX_COMPILER=icpx -DCMAKE_CXX_FLAGS=-fsycl
-cmake --build . --target test_Golomb test_Langford test_BACP test_Square test_JSP -j
-ctest -R 'Golomb|Langford|BACP|Square|JSP' --output-on-failure
-```
-
-```bash
-mkdir -p tests/build && cd tests/build
+mkdir tests/build
+cd tests/build
 cmake ..
-make -j
-ctest --output-on-failure
+make
+ctest
 ```
 
----
+By default, the examples and tests are compiled with AdaptiveCpp (`acpp`) and target a GPU. Another compiler can be specified when building them, for example `cmake .. -DCMAKE_CXX_COMPILER=icpx -DCMAKE_CXX_FLAGS=-fsycl` for DPC++. Another target device can be selected by specifying a different selector in `examples/*.cpp` and `tests/utils.hpp`, for example by replacing `sycl::gpu_selector_v` with `sycl::cpu_selector_v` for a CPU.
 
-## Quick Start Example
+## Using the solver
+
+Here's an example that uses MiniGCP to solve the [N-Queens](https://www.csplib.org/Problems/prob054/) problem. It can be compiled and run with `acpp --std=c++23 -O3 -Iinclude nqueens.cpp -o nqueens && ./nqueens`.
 
 ```cpp
 #include <iostream>
@@ -163,30 +43,176 @@ using namespace cp;
 int main() {
     uint32_t n = 12;
 
-    // 1. Declare the model with the constraint types it will use
-    Model<
+    // 1) Declare the constraint types used in the model
+    Constraints<
         AllDifferentFWC<IntBitsetPtr>,
         AllDifferentFWC<AddVec<IntBitsetPtr, Range>>,
         AllDifferentFWC<AddVec<NegVec<IntBitsetPtr>, Range>>
-    > model;
+    > constraints;
 
-    // 2. Allocate n bitset variables with domain {0, ..., n - 1}
-    IntBitsetPtr queens(model, n, n);
+    // 2) Allocate variables
+    Allocator allocator;
+    IntBitsetPtr queens(allocator, n, n);
 
-    // 3. Post constraints using zero-overhead vector views
-    model.constraint(AllDifferentFWC(model, queens, n));
-    model.constraint(AllDifferentFWC(model, queens + Range(), n));
-    model.constraint(AllDifferentFWC(model, -queens + Range(), n));
+    // 3) Specify the constraints
+    constraints.add(AllDifferentFWC(allocator, queens, n));
+    constraints.add(AllDifferentFWC(allocator, queens + Range(), n));
+    constraints.add(AllDifferentFWC(allocator, -queens + Range(), n));
 
-    // 4. Configure search strategy and GPU device parameters (work-group size 64, 1 group)
-    FirstFail strategy(queens, n);
-    DeviceParams<64> params(sycl::gpu_selector_v, 1);
+    // 4) Create the solver
+    Model model(allocator, constraints, Satisfaction(), queens, n);
+    FirstFail strategy(model.variables, model.n);
+    DeviceParams<96> params(sycl::gpu_selector_v, 568);
+    EPSSolver solver(model, strategy, params, 10000);
 
-    // 5. Solve on the GPU
-    DFSSolver solver(model, Satisfaction(), queens, n, strategy, params);
-    solver.solve(noLimit);
-
-    std::cout << solver.getStatistics() << std::endl;
-    return 0;
+    // 5) Solve the problem
+    solver.solve(noLimit, solutionLimit(1000));
+    for (uint32_t i = 0; i < n; i++) {
+        std::cout << "Queen " << i << " on (" << i << ", " << solver.getSolution()[i] << ")\n";
+    }
 }
 ```
+
+First, the types of constraints to be used and the variables on which they operate are declared with the [`Constraints`](./include/MiniGCP/model/Constraints.hpp) object. This allows the compiler to specialize the solver for those specific constraints. In MiniGCP, genericity always comes from templates rather than virtual functions, since the latter are more costly and can't be used in SYCL device code. The N-Queens problem can be modelled with 3 _AllDifferent_ constraints. The [forward checking](https://minicp.org/_downloads/4fac40b583935b818393e4e52b0b8f60/05-alldifferent.pdf) (FWC) algorithm is used, which consists in removing a value from the domains of all unfixed variables when a variable is fixed to that value. The first constraint ensures that the columns assigned to each queen are all different. The other two ensure that the diagonals of each queen are all different in both orientations. The first constraint operates on an array of bitset variables $q_i$ (`IntBitsetPtr`). The other two operate on $q_i + i$ and $-q_i + i$, which identify both diagonals. `Range` behaves like an array of integers containing $i$ at index $i$. This is a small optimization compared to explicitly storing the indices from $0$ to $n$ in an array, which could've been done with the [`Ptr`](./include/MiniGCP/state/Ptr.hpp) type. `NegVec` and `AddVec` are views that respectively negate an array and add two arrays together. An alternative way to model the N-Queens problem would be to use binary `NotEqual<IntBitset, IntBitset>` and `NotEqual<Add<IntBitset, int32_t>, Add<IntBitset, int32_t>>` constraints, which operate on individual variables. This is equivalent but less efficient than using global _AllDifferent_ constraints.
+
+Secondly, an array of $n$ bitset variables, each with $n$ possible values, is allocated. [Allocator](./include/MiniGCP/model/Allocator.hpp) contains the variables and any other data required to solve the problem. For the N-Queens problem, [`IntBitset`](./include/MiniGCP/state/IntBitset.hpp) is used so that the _AllDifferent_ constraints can remove individual values anywhere in the domain of the variables. The solver also supports [`IntInterval`](./include/MiniGCP/state/IntInterval.hpp), which contains only the minimum and maximum values of the variable, and [`Bool`](./include/MiniGCP/state/Bool.hpp) for variables that can only be 0 or 1.
+
+Thirdly, the model's constraints are specified. Only types that were declared in the first step can be used here.
+
+Then, the solver is created. Here, [`EPSSolver`](./include/MiniGCP/solver/EPSSolver.hpp) is used, which decomposes the problem into many independent subproblems and solves them simultaneously using many threads. The solver takes as arguments a model, a search strategy, some device-related parameters, and some solver-specific parameters. [`Model`](./include/MiniGCP/model/Model.hpp) is a struct that contains the constraints, the allocator, the type of problem (satisfaction or optimization with an objective variable), and the decision variables. The search strategy defines how the search space is split at each node. The [`FirstFail`](./include/MiniGCP/search/FirstFail.hpp) strategy is used, which chooses the unfixed variable with the smallest domain, fixes it to its minimum value on the left side, and removes that value on the right side. The device parameters specify the use of a GPU with 568 groups of 96 threads. Each group can solve one subproblem at a time. The 96 threads in each group are used to parallelize the filtering process within each node. The last argument specifies that 10000 problems should be generated.
+
+Finally, the problem is solved and the last solution found is printed. For an optimization problem, this would be the optimal solution. Two limits are specified. The first is the limit after which the search stops. `noLimit` is used to fully explore the search tree and find all solutions. The second one specifies the interval at which the solver pauses to print some statistics showing its progress. `solutionLimit(1000)` prints statistics after every 1000 solutions found.
+
+Here's one possible output. The statistics and final solution are expected to differ from one run to another since the N-Queens problem has many solutions and the solver is multi-threaded. To obtain deterministic results for testing or debugging purposes, or to solve the problem using a single CPU thread, [`DFSSolver`](./include/MiniGCP/solver/DFSSolver.hpp) can be used.
+
+```
+[0.119] 9999 nodes, 0 solutions, 0 failures, 0/0/10000 subproblems, objective = 2147483647, stage 1
+[0.12] 28587 nodes, 1073 solutions, 8323 failures, 835/1403/10000 subproblems, objective = 0, stage 1
+[0.12] 43748 nodes, 2137 solutions, 15281 failures, 1729/2297/10000 subproblems, objective = 0, stage 1
+[0.121] 59348 nodes, 3184 solutions, 22501 failures, 2646/3214/10000 subproblems, objective = 0, stage 1
+[0.121] 78128 nodes, 4256 solutions, 31350 failures, 3731/4299/10000 subproblems, objective = 0, stage 1
+[0.122] 93236 nodes, 5323 solutions, 38137 failures, 4471/5039/10000 subproblems, objective = 0, stage 1
+[0.122] 106943 nodes, 6394 solutions, 44184 failures, 4993/5561/10000 subproblems, objective = 0, stage 1
+[0.122] 123144 nodes, 7453 solutions, 51511 failures, 5596/6164/10000 subproblems, objective = 0, stage 1
+[0.123] 138416 nodes, 8511 solutions, 58369 failures, 6150/6718/10000 subproblems, objective = 0, stage 1
+[0.123] 159426 nodes, 9553 solutions, 68244 failures, 6974/7542/10000 subproblems, objective = 0, stage 1
+[0.124] 177334 nodes, 10611 solutions, 76554 failures, 7765/8333/10000 subproblems, objective = 0, stage 1
+[0.124] 193401 nodes, 11668 solutions, 83784 failures, 8304/8872/10000 subproblems, objective = 0, stage 1
+[0.125] 209005 nodes, 12708 solutions, 90834 failures, 8844/9412/10000 subproblems, objective = 0, stage 1
+[0.125] 225577 nodes, 13780 solutions, 98441 failures, 9511/10000/10000 subproblems, objective = 0, stage 1
+[0.126] 232163 nodes, 14200 solutions, 101882 failures, 10000/10000/10000 subproblems, objective = 0, stage 2
+Queen 0 on (0, 9)
+Queen 1 on (1, 1)
+Queen 2 on (2, 4)
+Queen 3 on (3, 11)
+Queen 4 on (4, 7)
+Queen 5 on (5, 10)
+Queen 6 on (6, 2)
+Queen 7 on (7, 0)
+Queen 8 on (8, 5)
+Queen 9 on (9, 3)
+Queen 10 on (10, 8)
+Queen 11 on (11, 6)
+```
+
+## Defining a constraint
+
+A constraint is a class that implements the [`Constraint`](./include/MiniGCP/constraints/Constraint.hpp) concept. It provides a propagation function that is called by the solver to remove infeasible values from the domains of the variables and detect inconsistencies. As an example, here's a possible implementation of the `NotEqual` constraint.
+
+```cpp
+#include "MiniGCP/state/IntVar.hpp"
+
+// 1) Take as template parameters the types of the arguments
+template<IntVar X, IntVar Y>
+class NotEqual {
+public:
+    // 2) Specify whether the propagation is parallelized
+    constexpr static bool parallel = false;
+
+    NotEqual(X x, Y y) : x(x), y(y) {}
+
+    // 3) Propagate the constraint in the current context
+    DomainChange propagate(Context ctx) const {
+        std::optional<int32_t> v = x[ctx].value(); 
+        if (v) return y[ctx].remove(*v);
+        v = y[ctx].value();
+        if (v) return x[ctx].remove(*v);
+        return DomainChange::none;
+    }
+
+private:
+    X x;
+    Y y;
+};
+```
+
+The constraint is a template. It takes as parameters the types of variables it operates on. Constraints can use the [`IntVar` and `IntVarPtr`](./include/MiniGCP/state/IntVar.hpp) concepts for integer or boolean variables and arrays of those variables. `ContextPtr` can be used for data arrays.
+
+The `parallel` field specifies whether the constraint is parallelized. If so, the propagation function is called with a group of threads. Otherwise, each thread propagates a different instance of the constraint.
+
+Finally, the propagation function is defined. Variables and arrays are represented with an index instead of a direct reference or pointer because their location depends on where the data is stored, which differs between host and device code and depending on the current thread. A [`Context`](./include/MiniGCP/solver/Context.hpp) object is passed to all methods that are called by the solver. It contains the current location of the data and allows access to it with the subscript operator. The `item` field is the [`sycl::nd_item<1>`](https://github.khronos.org/SYCL_Reference/iface/nd_item.html) object of the current thread. It provides the current thread's index, the group's size, and the [`sycl::group<1>`](https://github.khronos.org/SYCL_Reference/iface/group.html) object that must be passed to [SYCL coordination functions](https://github.khronos.org/SYCL_Reference/iface/group-algorithms-library.html). All operations on the domain of a variable return a [`DomainChange`](./include/MiniGCP/state/DomainChange.hpp) enum value that indicates whether the operation modified anything and whether an inconsistency was detected. These changes can be combined with the `|` operator and are returned by the propagation function. In the case of the `NotEqual` constraint, we check whether either variable is fixed to a value. If so, that value is removed from the domain of the other variable.
+
+## Defining a search strategy
+
+A search strategy is a class that implements the [`SearchStrategy`](./include/MiniGCP/search/SearchStrategy.hpp) concept. It provides a function that returns a decision specifying how to generate the children of a node. A decision is a class that implements the [`Decision`](./include/MiniGCP/search/Decision.hpp) concept. The solver calls it to move to the left or right child of the current node. Here's the definition of the `FirstFail` strategy and its `FixRemove` decision.
+
+```cpp
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include "MiniGCP/model/Allocator.hpp"
+#include "MiniGCP/utils.hpp"
+#include "MiniGCP/state/IntVar.hpp"
+
+// 1) Define how to move to the left or right child
+template<IntVar T>
+class FixRemove {
+public:
+    FixRemove(T x, int32_t v) : x(x), v(v) {}
+
+    void applyLeft(Context ctx) const {
+        x[ctx].fix(v);
+    }
+
+    void applyRight(Context ctx) const {
+        x[ctx].remove(v);
+    }
+
+private:
+    T x;
+    int32_t v;
+};
+
+template<IntVarPtr T>
+class FirstFail {
+public:
+    FirstFail(T variables, uint32_t n) : variables(variables), n(n) {}
+
+    // 2) Choose how to split the search space
+    std::optional<FixRemove<IntVarIn<T>>> split(Context ctx) const {
+        int32_t smallestSize = std::numeric_limits<int32_t>::max();
+        uint32_t smallestIndex = -1;
+        for (uint32_t i = ctx.item.get_local_id(0); i < n; i += ctx.item.get_local_range(0)) {
+            int32_t s = variables[ctx, i][ctx].size();
+            if (s > 1 && s < smallestSize) {
+                smallestSize = s;
+                smallestIndex = i;
+            }
+        }
+        smallestIndex = groupArgmin(ctx, smallestSize, smallestIndex);
+        if (smallestIndex == -1) return {};
+        IntVarIn<T> smallestVar = variables[ctx, smallestIndex];
+        return FixRemove(smallestVar, smallestVar[ctx].min());
+    }
+    
+private:
+    T variables;
+    uint32_t n;
+};
+```
+
+As for the constraints, decisions and search strategies are templates that take as parameters the types of the variables they operate on. Their methods also take the same `ctx` object as argument.
+
+The `applyLeft` and `applyRight` methods are called by a single thread and perform an operation on a variable in order to move to the children of the current node. On the left side, `FixRemove` fixes a variable to a value. On the right side, it removes that value from the variable's domain.
+
+The `split` function is called by a group of threads. In the case of `FirstFail`, these threads are used to identify the unfixed variable with the smallest domain. If such a variable is found, a `FixRemove` object containing that variable and its smallest possible value is returned. Otherwise, an empty optional is returned, meaning the current node is a leaf and a solution has been found.

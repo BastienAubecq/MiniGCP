@@ -3,13 +3,10 @@
 
 #include <cstdint>
 #include <limits>
-#include <span>
 #include <optional>
-#include "sycl/sycl.hpp"
 #include "MiniGCP/model/Allocator.hpp"
 #include "MiniGCP/utils.hpp"
 #include "MiniGCP/search/FixRemove.hpp"
-#include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 
 namespace cp {
