@@ -116,7 +116,7 @@ namespace cp {
                         bestIndex = j;
                     }
                 }
-                bestIndex = groupArgmax(ctx, bestSize, bestIndex);
+                bestIndex = argmax(ctx, bestSize, bestIndex);
                 solver.data.restoreLocal(ctx, bestIndex);
                 solver.data.restoreState(ctx, dfs.stackSize * ctx.item.get_group_range(0) + bestIndex);
                 i--;

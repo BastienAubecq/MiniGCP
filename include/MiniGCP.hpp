@@ -1,5 +1,4 @@
 #include "MiniGCP/model/Model.hpp"
-#include "MiniGCP/utils.hpp"
 #include "MiniGCP/constraints/AllDifferentFWC.hpp"
 #include "MiniGCP/constraints/Circuit.hpp"
 #include "MiniGCP/constraints/Cumulative.hpp"

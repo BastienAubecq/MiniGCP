@@ -1,8 +1,6 @@
 #ifndef MINIGCP_FIX_REMOVE
 #define MINIGCP_FIX_REMOVE
 
-#include <cstdint>
-#include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 
 namespace cp {

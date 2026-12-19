@@ -4,9 +4,9 @@
 #include <utility>
 #include <span>
 #include "MiniGCP/model/Allocator.hpp"
-#include "MiniGCP/utils.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 #include "MiniGCP/state/Ptr.hpp"
+#include "MiniGCP/utils/coordination.hpp"
 
 namespace cp {
 
@@ -28,6 +28,7 @@ namespace cp {
             for (uint32_t i = 0; i < n; i++) {
                 notFixed[allocator, i] = i;
             }
+            allocator.temporary<uint32_t>(1);
         }
 
 
@@ -62,7 +63,7 @@ namespace cp {
                 do {
                     // Broadcast any fixed variable
                     bool broadcast = i < n && x[ctx, notFixed[i]][ctx].value();
-                    fixed = groupBroadcastAny(ctx, broadcast ? std::optional(i) : std::nullopt);
+                    fixed = consensus(ctx, broadcast ? std::optional(i) : std::nullopt, ctx.getTemporary<uint32_t>());
                     
                     if (fixed) {
                         n--;

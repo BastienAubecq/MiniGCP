@@ -4,11 +4,11 @@
 #include <algorithm>
 #include <utility>
 #include "MiniGCP/model/Allocator.hpp"
-#include "MiniGCP/utils.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntInterval.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 #include "MiniGCP/state/Ptr.hpp"
+#include "MiniGCP/utils/coordination.hpp"
 
 namespace cp {
 
@@ -102,7 +102,7 @@ namespace cp {
                         sumFixed += min;
                     }
                 }
-                uint32_t nFixed = groupSwap(ctx, notFixed, b, n, j, fixed);
+                uint32_t nFixed = swapRemove(ctx, notFixed, b, n, j, fixed);
                 n -= nFixed;
                 b -= nFixed;
             }

@@ -75,7 +75,7 @@ int main() {
 
 First, the types of constraints to be used and the variables on which they operate are declared with the [`Constraints`](./include/MiniGCP/model/Constraints.hpp) object. This allows the compiler to specialize the solver for those specific constraints. In MiniGCP, genericity always comes from templates rather than virtual functions, since the latter are more costly and can't be used in SYCL device code. The N-Queens problem can be modelled with 3 _AllDifferent_ constraints. The [forward checking](https://minicp.org/_downloads/4fac40b583935b818393e4e52b0b8f60/05-alldifferent.pdf) (FWC) algorithm is used, which consists in removing a value from the domains of all unfixed variables when a variable is fixed to that value. The first constraint ensures that the columns assigned to each queen are all different. The other two ensure that the diagonals of each queen are all different in both orientations. The first constraint operates on an array of bitset variables $q_i$ (`IntBitsetPtr`). The other two operate on $q_i + i$ and $-q_i + i$, which identify both diagonals. `Range` behaves like an array of integers containing $i$ at index $i$. This is a small optimization compared to explicitly storing the indices from $0$ to $n$ in an array, which could've been done with the [`Ptr`](./include/MiniGCP/state/Ptr.hpp) type. `NegVec` and `AddVec` are views that respectively negate an array and add two arrays together. An alternative way to model the N-Queens problem would be to use binary `NotEqual<IntBitset, IntBitset>` and `NotEqual<Add<IntBitset, int32_t>, Add<IntBitset, int32_t>>` constraints, which operate on individual variables. This is equivalent but less efficient than using global _AllDifferent_ constraints.
 
-Secondly, an array of $n$ bitset variables, each with $n$ possible values, is allocated. [Allocator](./include/MiniGCP/model/Allocator.hpp) contains the variables and any other data required to solve the problem. For the N-Queens problem, [`IntBitset`](./include/MiniGCP/state/IntBitset.hpp) is used so that the _AllDifferent_ constraints can remove individual values anywhere in the domain of the variables. The solver also supports [`IntInterval`](./include/MiniGCP/state/IntInterval.hpp), which contains only the minimum and maximum values of the variable, and [`Bool`](./include/MiniGCP/state/Bool.hpp) for variables that can only be 0 or 1.
+Secondly, an array of $n$ bitset variables, each with $n$ possible values, is allocated. [`Allocator`](./include/MiniGCP/model/Allocator.hpp) contains the variables and any other data required to solve the problem. For the N-Queens problem, [`IntBitset`](./include/MiniGCP/state/IntBitset.hpp) is used so that the _AllDifferent_ constraints can remove individual values anywhere in the domain of the variables. The solver also supports [`IntInterval`](./include/MiniGCP/state/IntInterval.hpp), which contains only the minimum and maximum values of the variable, and [`Bool`](./include/MiniGCP/state/Bool.hpp) for variables that can only be 0 or 1.
 
 Thirdly, the model's constraints are specified. Only types that were declared in the first step can be used here.
 
@@ -150,19 +150,17 @@ The constraint is a template. It takes as parameters the types of variables it o
 
 The `parallel` field specifies whether the constraint is parallelized. If so, the propagation function is called with a group of threads. Otherwise, each thread propagates a different instance of the constraint.
 
-Finally, the propagation function is defined. Variables and arrays are represented with an index instead of a direct reference or pointer because their location depends on where the data is stored, which differs between host and device code and depending on the current thread. A [`Context`](./include/MiniGCP/solver/Context.hpp) object is passed to all methods that are called by the solver. It contains the current location of the data and allows access to it with the subscript operator. The `item` field is the [`sycl::nd_item<1>`](https://github.khronos.org/SYCL_Reference/iface/nd_item.html) object of the current thread. It provides the current thread's index, the group's size, and the [`sycl::group<1>`](https://github.khronos.org/SYCL_Reference/iface/group.html) object that must be passed to [SYCL coordination functions](https://github.khronos.org/SYCL_Reference/iface/group-algorithms-library.html). All operations on the domain of a variable return a [`DomainChange`](./include/MiniGCP/state/DomainChange.hpp) enum value that indicates whether the operation modified anything and whether an inconsistency was detected. These changes can be combined with the `|` operator and are returned by the propagation function. In the case of the `NotEqual` constraint, we check whether either variable is fixed to a value. If so, that value is removed from the domain of the other variable.
+Finally, the propagation function is defined. Variables and arrays are represented with an index instead of a direct reference or pointer because their location depends on where the data is stored, which differs between host and device code and depending on the current thread. A [`Context`](./include/MiniGCP/solver/Context.hpp) object is passed to all methods that are called by the solver. It contains the current location of the data and allows access to it with the subscript operator. The `item` field is the [`sycl::nd_item<1>`](https://github.khronos.org/SYCL_Reference/iface/nd_item.html) object of the current thread. It provides the current thread's index, the group's size, and a [`sycl::group<1>`](https://github.khronos.org/SYCL_Reference/iface/group.html) object, which is required to use [SYCL coordination functions](https://github.khronos.org/SYCL_Reference/iface/group-algorithms-library.html). All operations on the domain of a variable return a [`DomainChange`](./include/MiniGCP/state/DomainChange.hpp) enum value that indicates whether the operation modified anything and whether an inconsistency was detected. These changes can be combined with the `|` operator and are returned by the propagation function. In the case of the `NotEqual` constraint, we check whether either variable is fixed to a value. If so, that value is removed from the domain of the other variable.
 
 ## Defining a search strategy
 
 A search strategy is a class that implements the [`SearchStrategy`](./include/MiniGCP/search/SearchStrategy.hpp) concept. It provides a function that returns a decision specifying how to generate the children of a node. A decision is a class that implements the [`Decision`](./include/MiniGCP/search/Decision.hpp) concept. The solver calls it to move to the left or right child of the current node. Here's the definition of the `FirstFail` strategy and its `FixRemove` decision.
 
 ```cpp
-#include <cstdint>
 #include <limits>
-#include <optional>
 #include "MiniGCP/model/Allocator.hpp"
-#include "MiniGCP/utils.hpp"
 #include "MiniGCP/state/IntVar.hpp"
+#include "MiniGCP/utils/coordination.hpp"
 
 // 1) Define how to move to the left or right child
 template<IntVar T>
@@ -199,7 +197,7 @@ public:
                 smallestIndex = i;
             }
         }
-        smallestIndex = groupArgmin(ctx, smallestSize, smallestIndex);
+        smallestIndex = argmin(ctx, smallestSize, smallestIndex);
         if (smallestIndex == -1) return {};
         IntVarIn<T> smallestVar = variables[ctx, smallestIndex];
         return FixRemove(smallestVar, smallestVar[ctx].min());

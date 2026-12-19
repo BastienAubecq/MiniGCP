@@ -1,5 +1,5 @@
-#ifndef MINIGCP_UTILS
-#define MINIGCP_UTILS
+#ifndef MINIGCP_COORDINATION
+#define MINIGCP_COORDINATION
 
 #include <cstdint>
 #include <limits>
@@ -18,7 +18,7 @@ namespace cp {
      * @return Index of the minimum value in the group
      */
     template<typename T>
-    inline uint32_t groupArgmin(Context ctx, T value, uint32_t index) {
+    inline uint32_t argmin(Context ctx, T value, uint32_t index) {
         T minValue = sycl::reduce_over_group(ctx.item.get_group(), value, sycl::minimum<T>());
         uint32_t candidate = value == minValue ? index : std::numeric_limits<uint32_t>::max();
         return sycl::reduce_over_group(ctx.item.get_group(), candidate, sycl::minimum<uint32_t>());
@@ -33,7 +33,7 @@ namespace cp {
      * @return Index of the maximum value in the group
      */
     template<typename T>
-    inline uint32_t groupArgmax(Context ctx, T value, uint32_t index) {
+    inline uint32_t argmax(Context ctx, T value, uint32_t index) {
         T maxValue = sycl::reduce_over_group(ctx.item.get_group(), value, sycl::maximum<T>());
         uint32_t candidate = value == maxValue ? index : std::numeric_limits<uint32_t>::max();
         return sycl::reduce_over_group(ctx.item.get_group(), candidate, sycl::minimum<uint32_t>());
@@ -42,15 +42,17 @@ namespace cp {
 
     /**
      * @brief Broadcast a value from any thread that provides one to a group of threads
+     * @tparam T Type of the value
      * @param ctx Current context
      * @param value Current thread's value if it provides one
+     * @param tmp Temporary storage of size 1
      * @return The broadcasted value if any thread provides a value
      */
-    inline std::optional<int32_t> groupBroadcastAny(Context ctx, std::optional<int32_t> value) {
-        int32_t* shared = ctx.getTemporary<int32_t>() - 1;
-        if (value) *shared = *value;
+    template<typename T>
+    inline std::optional<T> consensus(Context ctx, std::optional<T> value, T* tmp) {
+        if (value) *tmp = *value;
         if (!sycl::any_of_group(ctx.item.get_group(), value.has_value())) return {};
-        int32_t broadcasted = *shared;
+        T broadcasted = *tmp;
         sycl::group_barrier(ctx.item.get_group());
         return broadcasted;
     }
@@ -67,7 +69,7 @@ namespace cp {
      * @return Number of values that were swapped
      */
     template<typename T>
-    inline uint32_t groupSwap(Context ctx, T* list, uint32_t index, uint32_t size, T value, bool swap) {
+    inline uint32_t swapRemove(Context ctx, T* list, uint32_t index, uint32_t size, T value, bool swap) {
         uint32_t nBefore = sycl::inclusive_scan_over_group(ctx.item.get_group(), static_cast<uint32_t>(swap), sycl::plus<uint32_t>());
         uint32_t nTotal = sycl::group_broadcast(ctx.item.get_group(), nBefore, ctx.item.get_local_range(0) - 1);
         uint32_t i = index + ctx.item.get_local_id(0);

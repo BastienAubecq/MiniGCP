@@ -3,10 +3,10 @@
 
 #include <utility>
 #include "MiniGCP/model/Allocator.hpp"
-#include "MiniGCP/utils.hpp"
 #include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntVar.hpp"
 #include "MiniGCP/state/Ptr.hpp"
+#include "MiniGCP/utils/coordination.hpp"
 
 namespace cp {
 
@@ -32,6 +32,7 @@ namespace cp {
                 succ[allocator, i][allocator].removeAbove(n - 1);
                 succ[allocator, i][allocator].remove(i);
             }
+            if (parallel) allocator.temporary<uint32_t>(1);
         }
 
 
@@ -80,7 +81,7 @@ namespace cp {
                         v = succ[ctx, u][ctx].value();
                         if (v) broadcast = i;
                     }
-                    fixed = groupBroadcastAny(ctx, broadcast);
+                    fixed = consensus(ctx, broadcast, ctx.getTemporary<uint32_t>());
                     
                     if (fixed) {
                         n--;

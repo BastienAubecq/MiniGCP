@@ -1,13 +1,11 @@
 #ifndef MINIGCP_FIRST_FAIL
 #define MINIGCP_FIRST_FAIL
 
-#include <cstdint>
 #include <limits>
-#include <optional>
 #include "MiniGCP/model/Allocator.hpp"
-#include "MiniGCP/utils.hpp"
 #include "MiniGCP/search/FixRemove.hpp"
 #include "MiniGCP/state/IntVar.hpp"
+#include "MiniGCP/utils/coordination.hpp"
 
 namespace cp {
 
@@ -33,7 +31,7 @@ namespace cp {
                     smallestIndex = i;
                 }
             }
-            smallestIndex = groupArgmin(ctx, smallestSize, smallestIndex);
+            smallestIndex = argmin(ctx, smallestSize, smallestIndex);
             if (smallestIndex == -1) return {};
             IntVarIn<T> smallestVar = variables[ctx, smallestIndex];
             //if (ctx.item.get_local_id(0) == 0) sycl::ext::oneapi::experimental::printf("Split %d-%d\n", smallestVar.index / 8, smallestVar[ctx].min());

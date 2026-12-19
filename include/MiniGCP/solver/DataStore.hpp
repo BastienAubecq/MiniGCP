@@ -27,8 +27,9 @@ namespace cp {
      * @tparam Variables Variables pointer type
      * @tparam localLocal Whether to store local data in local memory
      * @tparam localState Whether to store state data in local memory
+     * @tparam localTemporary Whether to store temporary data in local memory
      */
-    template<Decision Decision, IntVarPtr Variables, bool localLocal, bool localState>
+    template<Decision Decision, IntVarPtr Variables, bool localLocal, bool localState, bool localTemporary>
     class DataStore {
     public:
         Variables variables;
@@ -58,6 +59,7 @@ namespace cp {
             globalData = globalSize == 0 ? nullptr : sycl::malloc_device<std::byte>(globalSize, queue);
             localData = localSize == 0 ? nullptr : sycl::malloc_device<DataWord>(allocLocalSize, queue);
             stateData = stateSize == 0 ? nullptr : sycl::malloc_device<DataWord>(allocStateSize, queue);
+            temporaryData = temporarySize == 0 || localTemporary ? nullptr : sycl::malloc_device<std::byte>(temporarySize, queue);
             outputData = sycl::malloc_device<int32_t>((n + 1) * nGroups, queue);
             active = sycl::malloc_device<bool>(nGroups, queue);
             if (globalSize > 0) queue.memcpy(globalData, data[0].data(), data[0].size());
@@ -106,9 +108,9 @@ namespace cp {
 
 
         using LocalMemory = std::tuple<
-            sycl::local_accessor<std::byte>,
             sycl::local_accessor<DataWord>,
-            sycl::local_accessor<DataWord>
+            sycl::local_accessor<DataWord>,
+            sycl::local_accessor<std::byte>
         >;
 
         /**
@@ -116,9 +118,9 @@ namespace cp {
          */
         LocalMemory getLocalMemory(sycl::handler& handler) const {
             return {
-                sycl::local_accessor<std::byte>(temporarySize + 4, handler), // Add 4 bytes for utils
                 sycl::local_accessor<DataWord>(localLocal ? localSize : 0, handler),
-                sycl::local_accessor<DataWord>(localState ? stateSize : 0, handler)
+                sycl::local_accessor<DataWord>(localState ? stateSize : 0, handler),
+                sycl::local_accessor<std::byte>(localTemporary ? temporarySize : 0, handler)
             };
         }
 
@@ -129,16 +131,17 @@ namespace cp {
          * @param local Local memory
          * @return Current context
          */
-        Context getContext(sycl::nd_item<1> item, sycl::stream error, LocalMemory local) const {
-            return Context(item, error, {
-                globalData,
-                reinterpret_cast<std::byte*>(localLocal ?
-                    std::get<1>(local).get_multi_ptr<sycl::access::decorated::no>().get() :
-                    localData + localSize * (1 + item.get_group(0))),
-                reinterpret_cast<std::byte*>(localState ?
-                    std::get<2>(local).get_multi_ptr<sycl::access::decorated::no>().get() :
-                    stateData + stateSize * (1 + item.get_group(0)))
-            }, std::get<0>(local).get_multi_ptr<sycl::access::decorated::no>().get() + 4);
+        Context getContext(sycl::nd_item<1> item, sycl::stream error, LocalMemory accessors) const {
+            std::byte* local = reinterpret_cast<std::byte*>(localLocal ?
+                std::get<0>(accessors).get_multi_ptr<sycl::access::decorated::no>().get() :
+                localData + localSize * (1 + item.get_group(0)));
+            std::byte* state = reinterpret_cast<std::byte*>(localState ?
+                std::get<1>(accessors).get_multi_ptr<sycl::access::decorated::no>().get() :
+                stateData + stateSize * (1 + item.get_group(0)));
+            std::byte* temporary = localTemporary ?
+                std::get<2>(accessors).get_multi_ptr<sycl::access::decorated::no>().get() :
+                temporaryData;
+            return Context(item, error, { globalData, local, state }, temporary);
         }
 
 
@@ -267,6 +270,7 @@ namespace cp {
         std::byte* globalData;
         DataWord* localData;
         DataWord* stateData;
+        std::byte* temporaryData;
         int32_t* outputData;
         bool* active;
 

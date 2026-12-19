@@ -1,15 +1,11 @@
 #ifndef MINIGCP_EST_FIRST
 #define MINIGCP_EST_FIRST
 
-#include <cstdint>
 #include <limits>
-#include <optional>
-#include "sycl/sycl.hpp"
 #include "MiniGCP/model/Allocator.hpp"
-#include "MiniGCP/utils.hpp"
 #include "MiniGCP/search/FixRemove.hpp"
-#include "MiniGCP/solver/Context.hpp"
 #include "MiniGCP/state/IntVar.hpp"
+#include "MiniGCP/utils/coordination.hpp"
 
 namespace cp {
 
@@ -37,7 +33,7 @@ namespace cp {
                     }
                 }
             }
-            smallestIndex = groupArgmin(ctx, smallestMin, smallestIndex);
+            smallestIndex = argmin(ctx, smallestMin, smallestIndex);
             if (smallestIndex == -1) return {};
             IntVarIn<T> smallestVar = variables[ctx, smallestIndex];
             return FixRemove(smallestVar, smallestVar[ctx].min());

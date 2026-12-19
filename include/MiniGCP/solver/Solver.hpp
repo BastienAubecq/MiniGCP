@@ -29,7 +29,7 @@ namespace cp {
         Objective objective;
         Strategy strategy;
         Ref<DecisionOf<Strategy>, Scope::state> decision;
-        DataStore<DecisionOf<Strategy>, Output, DeviceParams::localLocal, DeviceParams::localState> data;
+        DataStore<DecisionOf<Strategy>, Output, DeviceParams::localLocal, DeviceParams::localState, DeviceParams::localTemporary> data;
         ConstraintStore<Constraint...> constraints;
         SearchStatistics* statistics; // current stats, previous stats
 
