@@ -8,7 +8,7 @@
 using namespace cp;
 using namespace std;
 
-TEST_CASE("FirstFail unfixed variable", "[FirstFail]") {
+TEST_CASE("FirstFail one unfixed", "[FirstFail]") {
     Allocator allocator;
     IntBitset fixed(allocator, 1);
     IntBitset selected(allocator, 2);

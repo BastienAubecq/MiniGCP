@@ -8,7 +8,7 @@
 using namespace cp;
 using namespace std;
 
-TEST_CASE("MinFirst unfixed variable", "[MinFirst]") {
+TEST_CASE("MinFirst one unfixed", "[MinFirst]") {
     Allocator allocator;
     IntInterval fixed(allocator, 1);
     IntInterval selected(allocator, 2);

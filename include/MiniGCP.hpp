@@ -12,6 +12,7 @@
 #include "MiniGCP/search/FirstFail.hpp"
 #include "MiniGCP/search/MinFirst.hpp"
 #include "MiniGCP/search/Sequential.hpp"
+#include "MiniGCP/search/StaticOrder.hpp"
 #include "MiniGCP/solver/DFSSolver.hpp"
 #include "MiniGCP/solver/EPSSolver.hpp"
 #include "MiniGCP/state/Add.hpp"
