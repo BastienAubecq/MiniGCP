@@ -32,8 +32,7 @@ TEST_CASE("Golomb feasible", "[Golomb][example]") {
     for (uint32_t nMarks = 2; nMarks <= 10; nMarks++) {
         Golomb golomb(nMarks);
         auto model = golomb.model();
-        FirstFail strategy(model.variables, model.n);
-        DFSSolver solver(model, strategy, testParams);
+        DFSSolver solver(model, testParams);
         solver.solve([](SearchStatistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
@@ -46,8 +45,7 @@ TEST_CASE("Golomb feasible", "[Golomb][example]") {
 TEST_CASE("Golomb statistics", "[Golomb][example]") {
     Golomb golomb(6);
     auto model = golomb.model();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 

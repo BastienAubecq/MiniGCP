@@ -142,13 +142,13 @@ namespace cp {
     /**
      * @brief Embarrassingly parallel search solver
      */
-    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraint>
-    class EPSSolver : public Solver<Objective, Output, Strategy, DeviceParams, Constraint...> {
+    template<Objective Objective, SearchStrategy Strategy, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
+    class EPSSolver : public Solver<Objective, Strategy, Variables, DeviceParams, Constraint...> {
     public:
-        EPSSolver(Model<Objective, Output, Constraint...> model, Strategy strategy, DeviceParams params, uint32_t nSubproblems) :
-            Solver<Objective, Output, Strategy, DeviceParams, Constraint...>(model, strategy, params),
-            eps(model.allocator, nSubproblems, strategy.maxDepth()) {
-            this->initialize(model, nSubproblems, params.nGroups * strategy.maxDepth() + nSubproblems + 1);
+        EPSSolver(Model<Objective, Strategy, Variables, Constraint...> model, DeviceParams params, uint32_t nSubproblems) :
+            Solver<Objective, Strategy, Variables, DeviceParams, Constraint...>(model, params),
+            eps(model.allocator, nSubproblems, model.strategy.maxDepth()) {
+            this->initialize(model, nSubproblems, params.nGroups * model.strategy.maxDepth() + nSubproblems + 1);
         }
 
         /**

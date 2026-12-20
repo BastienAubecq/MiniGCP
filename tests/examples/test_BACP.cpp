@@ -36,8 +36,7 @@ static void requireFeasible(BACP const& bacp, span<int32_t const> period) {
 TEST_CASE("BACP statistics", "[BACP][example]") {
     BACP bacp("../../data/BACP/bacp8.txt");
     auto model = bacp.model();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 

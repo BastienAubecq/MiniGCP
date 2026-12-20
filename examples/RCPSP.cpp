@@ -127,7 +127,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Maximum(allocator, objective, start + durationsPtr, nActivities));
-        return Model(allocator, constraints, Minimization(objective), start, nActivities);
+        FirstFail strategy(start, nActivities);
+        return Model(allocator, constraints, Minimization(objective), strategy, start, nActivities);
     }
 
 
@@ -178,7 +179,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Maximum(allocator, objective, start + durationsPtr, nActivities));
-        return Model(allocator, constraints, Minimization(objective), start, nActivities);
+        FirstFail strategy(start, nActivities);
+        return Model(allocator, constraints, Minimization(objective), strategy, start, nActivities);
     }
 };
 
@@ -192,9 +194,8 @@ int main(int argc, char const* const* argv) {
 
     RCPSP rcpsp(argv[1]);
     auto model = rcpsp.model();
-    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
     if (solver.getStatistics().nSolutions > 0) {

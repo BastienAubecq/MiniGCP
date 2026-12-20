@@ -89,7 +89,8 @@ public:
 
         IntInterval maximumLoad(allocator);
         constraints.add(Maximum(allocator, maximumLoad, loads, nPeriods));
-        return Model(allocator, constraints, Minimization(maximumLoad), period, nCourses);
+        FirstFail strategy(period, nCourses);
+        return Model(allocator, constraints, Minimization(maximumLoad), strategy, period, nCourses);
     }
 };
 
@@ -103,9 +104,8 @@ int main(int argc, char const* const* argv) {
 
     BACP bacp(argv[1]);
     auto model = bacp.model();
-    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
     if (solver.getStatistics().nSolutions > 0) {

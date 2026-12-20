@@ -34,7 +34,8 @@ public:
         }
         constraints.add(AllDifferentFWC(allocator, occurrences, k * n));
 
-        return Model(allocator, constraints, Satisfaction(), starts, n);
+        FirstFail strategy(starts, n);
+        return Model(allocator, constraints, Satisfaction(), strategy, starts, n);
     }
 };
 
@@ -48,9 +49,8 @@ int main(int argc, char const* const* argv) {
 
     Langford langford(stoi(argv[1]), stoi(argv[2]));
     auto model = langford.model();
-    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
     if (solver.getStatistics().nSolutions > 0) {

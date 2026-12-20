@@ -87,7 +87,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Sum(allocator, objective, cost, n));
-        return Model(allocator, constraints, Minimization(objective), succ, n);
+        FirstFail strategy(succ, n);
+        return Model(allocator, constraints, Minimization(objective), strategy, succ, n);
     }
 };
 
@@ -101,9 +102,8 @@ int main(int argc, char const* const* argv) {
 
     TSP tsp(argv[1]);
     auto model = tsp.model();
-    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
     if (solver.getStatistics().nSolutions > 0) {

@@ -28,8 +28,7 @@ TEST_CASE("TSP feasible", "[TSP][example]") {
     for (uint32_t n = 10; n <= 50; n += 10) {
         TSP tsp(n, 100);
         auto model = tsp.model();
-        FirstFail strategy(model.variables, model.n);
-        DFSSolver solver(model, strategy, testParams);
+        DFSSolver solver(model, testParams);
         solver.solve([](SearchStatistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
@@ -42,8 +41,7 @@ TEST_CASE("TSP feasible", "[TSP][example]") {
 TEST_CASE("TSP statistics", "[TSP][example]") {
     TSP tsp("../../data/TSP/tsp_15.txt");
     auto model = tsp.model();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 

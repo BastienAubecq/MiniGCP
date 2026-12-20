@@ -55,8 +55,7 @@ TEST_CASE("JSP_binary feasible", "[JSP][example]") {
     for (char const* path : instances) {
         JSP jsp(path);
         auto model = jsp.binaryModel();
-        FirstFail strategy(model.variables, model.n);
-        DFSSolver solver(model, strategy, testParams);
+        DFSSolver solver(model, testParams);
         solver.solve([](SearchStatistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
@@ -69,8 +68,7 @@ TEST_CASE("JSP_binary feasible", "[JSP][example]") {
 TEST_CASE("JSP_binary statistics", "[JSP][example]") {
     JSP rcpsp("../../data/JSP/tiny/jobshop-4-4-0");
     auto model = rcpsp.binaryModel();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 
@@ -87,8 +85,7 @@ TEST_CASE("JSP_cumulative feasible", "[JSP][example]") {
     for (char const* path : instances) {
         JSP jsp(path);
         auto model = jsp.cumulativeModel();
-        MinFirst strategy(model.variables, model.n);
-        DFSSolver solver(model, strategy, testParams);
+        DFSSolver solver(model, testParams);
         solver.solve([](SearchStatistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
@@ -101,8 +98,7 @@ TEST_CASE("JSP_cumulative feasible", "[JSP][example]") {
 TEST_CASE("JSP_cumulative statistics", "[JSP][example]") {
     JSP rcpsp("../../data/JSP/tiny/jobshop-4-4-0");
     auto model = rcpsp.cumulativeModel();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 

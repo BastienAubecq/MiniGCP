@@ -23,8 +23,7 @@ TEST_CASE("NQueens feasible", "[NQueens][example]") {
     for (uint32_t n = 10; n <= 50; n += 10) {
         NQueens nQueens(n);
         auto model = nQueens.model();
-        FirstFail strategy(model.variables, model.n);
-        DFSSolver solver(model, strategy, testParams);
+        DFSSolver solver(model, testParams);
         solver.solve(solutionLimit(1), noLimit);
 
         REQUIRE(solver.getStatistics().nSolutions == 1);
@@ -35,8 +34,7 @@ TEST_CASE("NQueens feasible", "[NQueens][example]") {
 TEST_CASE("NQueens statistics", "[NQueens][example]") {
     NQueens nQueens(12);
     auto model = nQueens.model();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 
@@ -52,8 +50,7 @@ TEST_CASE("NQueens_binary feasible", "[NQueens_binary][example]") {
     for (uint32_t n = 10; n <= 50; n += 10) {
         NQueens nQueens(n);
         auto model = nQueens.binaryModel();
-        FirstFail strategy(model.variables, model.n);
-        DFSSolver solver(model, strategy, testParams);
+        DFSSolver solver(model, testParams);
         solver.solve(solutionLimit(1), noLimit);
 
         REQUIRE(solver.getStatistics().nSolutions == 1);
@@ -64,8 +61,7 @@ TEST_CASE("NQueens_binary feasible", "[NQueens_binary][example]") {
 TEST_CASE("NQueens_binary statistics", "[NQueens_binary][example]") {
     NQueens nQueens(12);
     auto model = nQueens.binaryModel();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 

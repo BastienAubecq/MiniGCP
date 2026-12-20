@@ -41,8 +41,7 @@ TEST_CASE("Langford feasible", "[Langford][example]") {
     for (auto [k, n] : {pair{2u, 3u}, pair{2u, 4u}, pair{2u, 7u}, pair{2u, 8u}, pair{3u, 9u}}) {
         Langford langford(k, n);
         auto model = langford.model();
-        FirstFail strategy(model.variables, model.n);
-        DFSSolver solver(model, strategy, testParams);
+        DFSSolver solver(model, testParams);
         solver.solve(solutionLimit(1), noLimit);
 
         REQUIRE(solver.getStatistics().nSolutions == 1);
@@ -53,8 +52,7 @@ TEST_CASE("Langford feasible", "[Langford][example]") {
 TEST_CASE("Langford statistics", "[Langford][example]") {
     Langford langford(3, 9);
     auto model = langford.model();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 

@@ -59,14 +59,14 @@ namespace cp {
     /**
      * @brief Depth-first search solver
      */
-    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraint>
-    class DFSSolver : public Solver<Objective, Output, Strategy, DeviceParams, Constraint...> {
+    template<Objective Objective, SearchStrategy Strategy, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
+    class DFSSolver : public Solver<Objective, Strategy, Variables, DeviceParams, Constraint...> {
     public:
-        DFSSolver(Model<Objective, Output, Constraint...> model, Strategy strategy, DeviceParams params) :
-            Solver<Objective, Output, Strategy, DeviceParams, Constraint...>(model, strategy, params),
-            dfs(model.allocator, strategy.maxDepth()) {
+        DFSSolver(Model<Objective, Strategy, Variables, Constraint...> model, DeviceParams params) :
+            Solver<Objective, Strategy, Variables, DeviceParams, Constraint...>(model, params),
+            dfs(model.allocator, model.strategy.maxDepth()) {
             if (params.nGroups != 1) throw std::invalid_argument("DFSSolver uses a single group of threads");
-            this->initialize(model, 0, params.nGroups * strategy.maxDepth());
+            this->initialize(model, 0, params.nGroups * model.strategy.maxDepth());
         }
 
         /**

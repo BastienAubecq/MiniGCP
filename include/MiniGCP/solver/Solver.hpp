@@ -23,23 +23,23 @@ namespace cp {
     /**
      * @brief Device-side solver base class
      */
-    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraint>
+    template<Objective Objective, SearchStrategy Strategy, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
     class DeviceSolver {
     public:
         Objective objective;
         Strategy strategy;
         Ref<DecisionOf<Strategy>, Scope::state> decision;
-        DataStore<DecisionOf<Strategy>, Output, DeviceParams::localLocal, DeviceParams::localState, DeviceParams::localTemporary> data;
+        DataStore<DecisionOf<Strategy>, Variables, DeviceParams::localLocal, DeviceParams::localState, DeviceParams::localTemporary> data;
         ConstraintStore<Constraint...> constraints;
         SearchStatistics* statistics; // current stats, previous stats
 
-        DeviceSolver(Model<Objective, Output, Constraint...>& model, Strategy strategy) :
+        DeviceSolver(Model<Objective, Strategy, Variables, Constraint...>& model) :
             objective(model.objective),
-            strategy(strategy),
+            strategy(model.strategy),
             decision(model.allocator),
             data(model.variables, model.n) {}
 
-        void initialize(sycl::queue& queue, Model<Objective, Output, Constraint...>& model, uint32_t nGroups, uint32_t nLocals, uint32_t nStates) {
+        void initialize(sycl::queue& queue, Model<Objective, Strategy, Variables, Constraint...>& model, uint32_t nGroups, uint32_t nLocals, uint32_t nStates) {
             data.initialize(queue, model.allocator.getData(), model.allocator.getTemporarySize(), nGroups, nLocals, nStates);
             constraints.initialize(queue, model.constraints.get());
             statistics = sycl::malloc_device<SearchStatistics>(2, queue);
@@ -121,13 +121,13 @@ namespace cp {
     /**
      * @brief CP solver base class
      */
-    template<Objective Objective, IntVarPtr Output, SearchStrategy Strategy, IsDeviceParams DeviceParams, Constraint... Constraint>
+    template<Objective Objective, SearchStrategy Strategy, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
     class Solver {
     public:
-        Solver(Model<Objective, Output, Constraint...>& model, Strategy strategy, DeviceParams params) :
+        Solver(Model<Objective, Strategy, Variables, Constraint...>& model, DeviceParams params) :
             queue(params.selector, sycl::property_list()),
             params(params),
-            solver(model, strategy),
+            solver(model),
             solution(model.n) {}
 
         ~Solver() {
@@ -168,7 +168,7 @@ namespace cp {
          * @param nLocals Number of local data blocks to allocate
          * @param nStates Number of state data blocks to allocate
          */
-        void initialize(Model<Objective, Output, Constraint...>& model, uint32_t nLocals, uint32_t nStates) {
+        void initialize(Model<Objective, Strategy, Variables, Constraint...>& model, uint32_t nLocals, uint32_t nStates) {
             solver.initialize(queue, model, params.nGroups, nLocals, nStates);
         }
 
@@ -210,7 +210,7 @@ namespace cp {
     private:
         sycl::queue queue;
         DeviceParams params;
-        DeviceSolver<Objective, Output, Strategy, DeviceParams, Constraint...> solver;
+        DeviceSolver<Objective, Strategy, Variables, DeviceParams, Constraint...> solver;
         SearchStatistics statistics;
         std::vector<int32_t> solution;
     };

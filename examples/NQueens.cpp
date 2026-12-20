@@ -30,7 +30,9 @@ public:
         constraints.add(AllDifferentFWC(allocator, variables, n));
         constraints.add(AllDifferentFWC(allocator, variables + Range(), n));
         constraints.add(AllDifferentFWC(allocator, -variables + Range(), n));
-        return Model(allocator, constraints, Satisfaction(), variables, n);
+
+        FirstFail strategy(variables, n);
+        return Model(allocator, constraints, Satisfaction(), strategy, variables, n);
     }
 
     /**
@@ -52,7 +54,9 @@ public:
                 constraints.add(variables[i] - i != variables[j] - j);
             }
         }
-        return Model(allocator, constraints, Satisfaction(), variables, n);
+
+        FirstFail strategy(variables, n);
+        return Model(allocator, constraints, Satisfaction(), strategy, variables, n);
     }
 };
 
@@ -66,9 +70,8 @@ int main(int argc, char const* const* argv) {
 
     NQueens nQueens(std::stoi(argv[1]));
     auto model = nQueens.model();
-    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
     uint32_t limit = argc == 3 ? std::stoi(argv[2]) : UINT32_MAX;
     solver.solve(solutionLimit(limit), noLimit);
 

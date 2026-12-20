@@ -60,10 +60,10 @@ int main() {
     constraints.add(AllDifferentFWC(allocator, -queens + Range(), n));
 
     // 4) Create the solver
-    Model model(allocator, constraints, Satisfaction(), queens, n);
-    FirstFail strategy(model.variables, model.n);
+    FirstFail strategy(queens, n);
+    Model model(allocator, constraints, Satisfaction(), strategy, queens, n);
     DeviceParams<96> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
 
     // 5) Solve the problem
     solver.solve(noLimit, solutionLimit(1000));
@@ -79,7 +79,7 @@ Secondly, an array of $n$ bitset variables, each with $n$ possible values, is al
 
 Thirdly, the model's constraints are specified. Only types that were declared in the first step can be used here.
 
-Then, the solver is created. Here, [`EPSSolver`](./include/MiniGCP/solver/EPSSolver.hpp) is used, which decomposes the problem into many independent subproblems and solves them simultaneously using many threads. The solver takes as arguments a model, a search strategy, some device-related parameters, and some solver-specific parameters. [`Model`](./include/MiniGCP/model/Model.hpp) is a struct that contains the constraints, the allocator, the type of problem (satisfaction or optimization with an objective variable), and the decision variables. The search strategy defines how the search space is split at each node. The [`FirstFail`](./include/MiniGCP/search/FirstFail.hpp) strategy is used, which chooses the unfixed variable with the smallest domain, fixes it to its minimum value on the left side, and removes that value on the right side. The device parameters specify the use of a GPU with 568 groups of 96 threads. Each group can solve one subproblem at a time. The 96 threads in each group are used to parallelize the filtering process within each node. The last argument specifies that 10000 problems should be generated.
+Then, the solver is created. Here, [`EPSSolver`](./include/MiniGCP/solver/EPSSolver.hpp) is used, which decomposes the problem into many independent subproblems and solves them simultaneously using many threads. The solver takes as arguments a model, some device-related parameters, and some solver-specific parameters. [`Model`](./include/MiniGCP/model/Model.hpp) is a struct that contains the constraints, the allocator, the type of problem (satisfaction or optimization with an objective variable), a search strategy, and the decision variables. The search strategy defines how the search space is split at each node. The [`FirstFail`](./include/MiniGCP/search/FirstFail.hpp) strategy is used, which chooses the unfixed variable with the smallest domain, fixes it to its minimum value on the left side, and removes that value on the right side. The device parameters specify the use of a GPU with 568 groups of 96 threads. Each group can solve one subproblem at a time. The 96 threads in each group are used to parallelize the filtering process within each node. The last argument specifies that 10000 problems should be generated.
 
 Finally, the problem is solved and the last solution found is printed. For an optimization problem, this would be the optimal solution. Two limits are specified. The first is the limit after which the search stops. `noLimit` is used to fully explore the search tree and find all solutions. The second one specifies the interval at which the solver pauses to print some statistics showing its progress. `solutionLimit(1000)` prints statistics after every 1000 solutions found.
 

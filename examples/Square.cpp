@@ -72,7 +72,8 @@ public:
         constraints.add(Cumulative(allocator, x, s, s, nSquares, boardSize));
         constraints.add(Cumulative(allocator, y, s, s, nSquares, boardSize));
 
-        return Model(allocator, constraints, Satisfaction(), xy, 2 * nSquares);
+        FirstFail strategy(xy, 2 * nSquares);
+        return Model(allocator, constraints, Satisfaction(), strategy, xy, 2 * nSquares);
     }
 };
 
@@ -86,9 +87,8 @@ int main(int argc, char const* const* argv) {
 
     Square square(argv[1]);
     auto model = square.model();
-    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
     solver.solve(noLimit, noLimit);
 
     if (solver.getStatistics().nSolutions > 0) {

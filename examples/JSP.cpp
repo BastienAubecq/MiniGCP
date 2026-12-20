@@ -98,7 +98,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Maximum(allocator, objective, start + durationPtr, nJobs * nMachines));
-        return Model(allocator, constraints, Minimization(objective), start, nJobs * nMachines);
+        FirstFail strategy(start, nJobs * nMachines);
+        return Model(allocator, constraints, Minimization(objective), strategy, start, nJobs * nMachines);
     }
 
 
@@ -115,8 +116,7 @@ public:
 
         Allocator allocator;
         int32_t horizon = accumulate(durations.begin(), durations.end(), 0);
-        uint32_t nOperations = nJobs * nMachines;
-        IntIntervalPtr start(allocator, 0, horizon, nOperations);
+        IntIntervalPtr start(allocator, 0, horizon, nJobs * nMachines);
         Ptr<int32_t> durationPtr(allocator, span(durations.data(), durations.size()));
 
         for (uint32_t job = 0; job < nJobs; job++) {
@@ -134,8 +134,9 @@ public:
         }
 
         IntInterval objective(allocator);
-        constraints.add(Maximum(allocator, objective, start + durationPtr, nOperations));
-        return Model(allocator, constraints, Minimization(objective), start, nOperations);
+        constraints.add(Maximum(allocator, objective, start + durationPtr, nJobs * nMachines));
+        FirstFail strategy(start, nJobs * nMachines);
+        return Model(allocator, constraints, Minimization(objective), strategy, start, nJobs * nMachines);
     }
 };
 
@@ -149,9 +150,8 @@ int main(int argc, char const* const* argv) {
 
     JSP jsp(argv[1]);
     auto model = jsp.binaryModel();
-    FirstFail strategy(model.variables, model.n);
     DeviceParams<128> params(sycl::gpu_selector_v, 568);
-    EPSSolver solver(model, strategy, params, 10000);
+    EPSSolver solver(model, params, 10000);
     solver.solve(noLimit, solutionLimit(1));
 
     if (solver.getStatistics().nSolutions > 0) {

@@ -34,8 +34,7 @@ static void requireFeasible(Square const& square, span<int32_t const> position) 
 TEST_CASE("Square statistics", "[Square][example]") {
     Square square("../../data/Square/square5.txt");
     auto model = square.model();
-    FirstFail strategy(model.variables, model.n);
-    DFSSolver solver(model, strategy, testParams);
+    DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 
