@@ -41,7 +41,10 @@ public:
         Constraints<
             IsLessOrEqual<Bool, Add<IntInterval, int32_t>, IntInterval>,
             Or<Bool, Bool, Bool, Bool>,
-            Cumulative<IntIntervalPtr, Ptr<int32_t>, Ptr<int32_t>>
+            IsLessOrEqual<Bool, IntInterval, Const<int32_t>>,
+            IsLess<Bool, Const<int32_t>, IntInterval>,
+            IsAnd<Bool, Bool, Bool>,
+            SumSeq<Const<int32_t>, MulVec<BoolPtr, Ptr<int32_t>>>
         > constraints;
 
         Allocator allocator;
@@ -69,10 +72,26 @@ public:
         }
 
         // Redundant constraints
-        constraints.add(Cumulative(allocator, x, s, s, nSquares, boardSize));
-        constraints.add(Cumulative(allocator, y, s, s, nSquares, boardSize));
+        for (int32_t p = 0; p < boardSize; p++) {
+            BoolPtr xOverlap(allocator, nSquares);
+            BoolPtr yOverlap(allocator, nSquares);
+            for (int32_t i = 0; i < nSquares; i++) {
+                Bool xFirst(allocator);
+                constraints.add(IsLessOrEqual(xFirst, x[i], Const(p)));
+                Bool xSecond(allocator);
+                constraints.add(IsLess(xSecond, Const(p - sizes[i]), x[i]));
+                constraints.add(IsAnd(xOverlap[i], xFirst, xSecond));
+                Bool yFirst(allocator);
+                constraints.add(IsLessOrEqual(yFirst, y[i], Const(p)));
+                Bool ySecond(allocator);
+                constraints.add(IsLess(ySecond, Const(p - sizes[i]), y[i]));
+                constraints.add(IsAnd(yOverlap[i], yFirst, ySecond));
+            }
+            constraints.add(SumSeq(allocator, Const(boardSize), xOverlap * s, nSquares));
+            constraints.add(SumSeq(allocator, Const(boardSize), yOverlap * s, nSquares));
+        }
 
-        FirstFail strategy(xy, 2 * nSquares);
+        Sequential strategy(MinFirst(x, nSquares), MinFirst(y, nSquares));
         return Model(allocator, constraints, Satisfaction(), strategy, xy, 2 * nSquares);
     }
 };
@@ -87,7 +106,7 @@ int main(int argc, char const* const* argv) {
 
     Square square(argv[1]);
     auto model = square.model();
-    DeviceParams<128> params(sycl::gpu_selector_v, 568);
+    DeviceParams<128, false, false> params(sycl::gpu_selector_v, 568);
     EPSSolver solver(model, params, 10000);
     solver.solve(noLimit, noLimit);
 

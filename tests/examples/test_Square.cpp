@@ -32,15 +32,15 @@ static void requireFeasible(Square const& square, span<int32_t const> position) 
 
 
 TEST_CASE("Square statistics", "[Square][example]") {
-    Square square("../../data/Square/square5.txt");
+    Square square("../../data/Square/square_21_1.txt");
     auto model = square.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
     SearchStatistics stats = solver.getStatistics();
 
-    REQUIRE(stats.nSolutions == 4608);
-    REQUIRE(stats.nNodes == 9223);
-    REQUIRE(stats.nFailures == 4);
+    REQUIRE(stats.nSolutions == 8);
+    REQUIRE(stats.nNodes == 18139);
+    REQUIRE(stats.nFailures == 9062);
     REQUIRE(stats.stage == 1);
     requireFeasible(square, solver.getSolution());
 }
