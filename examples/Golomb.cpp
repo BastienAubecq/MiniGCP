@@ -20,14 +20,14 @@ public:
      * @brief Get a CP model for the Golomb instance
      */
     auto model() const {
-
         Constraints<
             Plus<IntBitset, IntBitset, IntBitset>,
+            Less<IntBitset, IntBitset>,
             AllDifferentFWC<IntBitsetPtr>
         > constraints;
 
         Allocator allocator;
-        int32_t horizon = (1 << (nMarks - 1)) - 1;
+        int32_t horizon = nMarks * nMarks;
         uint32_t nDistances = nMarks * (nMarks - 1) / 2;
         IntBitsetPtr marks(allocator, horizon + 1, nMarks);
         IntBitsetPtr distances(allocator, horizon + 1, nDistances);
@@ -41,6 +41,7 @@ public:
                 k++;
             }
         }
+        constraints.add(distances[allocator, 0] < distances[allocator, nDistances - 1]);
         constraints.add(AllDifferentFWC(allocator, distances, nDistances));
 
         FirstFail strategy(marks, nMarks);
