@@ -29,7 +29,7 @@ TEST_CASE("TSP feasible", "[TSP][example]") {
         TSP tsp(n, 100);
         auto model = tsp.model();
         DFSSolver solver(model, testParams);
-        solver.solve([](SearchStatistics stats) {
+        solver.solve([](Statistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
 
@@ -43,7 +43,7 @@ TEST_CASE("TSP statistics", "[TSP][example]") {
     auto model = tsp.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 64);
     REQUIRE(stats.nNodes == 7033);

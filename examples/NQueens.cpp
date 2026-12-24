@@ -31,8 +31,8 @@ public:
         constraints.add(AllDifferentFWC(allocator, variables + Range(), n));
         constraints.add(AllDifferentFWC(allocator, -variables + Range(), n));
 
-        FirstFail strategy(variables, n);
-        return Model(allocator, constraints, Satisfaction(), strategy, variables, n);
+        FirstFail branching(variables, n);
+        return Model(allocator, constraints, Satisfaction(), branching, variables, n);
     }
 
     /**
@@ -55,8 +55,8 @@ public:
             }
         }
 
-        FirstFail strategy(variables, n);
-        return Model(allocator, constraints, Satisfaction(), strategy, variables, n);
+        FirstFail branching(variables, n);
+        return Model(allocator, constraints, Satisfaction(), branching, variables, n);
     }
 };
 

@@ -8,10 +8,10 @@ using namespace cp;
 TEST_CASE("FixRemove fix branch", "[FixRemove]") {
     Allocator allocator;
     IntBitset x(allocator, 5);
-    FixRemove decision(x, 3);
+    FixRemove branches(x, 3);
 
     runOnDevice(allocator, 1, [=](Context ctx) {
-        decision.applyLeft(ctx);
+        branches.left(ctx);
     });
 
     REQUIRE(x[allocator].size() == 1);
@@ -21,10 +21,10 @@ TEST_CASE("FixRemove fix branch", "[FixRemove]") {
 TEST_CASE("FixRemove remove branch", "[FixRemove]") {
     Allocator allocator;
     IntBitset x(allocator, 5);
-    FixRemove decision(x, 3);
+    FixRemove branches(x, 3);
 
     runOnDevice(allocator, 1, [=](Context ctx) {
-        decision.applyRight(ctx);
+        branches.right(ctx);
     });
 
     REQUIRE(x[allocator].size() == 4);

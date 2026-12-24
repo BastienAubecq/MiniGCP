@@ -54,7 +54,7 @@ TEST_CASE("Langford statistics", "[Langford][example]") {
     auto model = langford.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 6);
     REQUIRE(stats.nNodes == 1887);

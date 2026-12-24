@@ -9,7 +9,7 @@
 namespace cp {
 
     /**
-     * @brief Search strategy :
+     * @brief Branching :
      * Select the first variable with a non-empty domain.
      * Fix the variable to its minimum value in the left branch.
      * Remove that value in the right branch.
@@ -20,7 +20,7 @@ namespace cp {
     public:
         StaticOrder(T variables, uint32_t n) : variables(variables), n(n) {}
 
-        std::optional<FixRemove<IntVarIn<T>>> split(Context ctx) const {
+        std::optional<FixRemove<IntVarIn<T>>> branch(Context ctx) const {
             uint32_t firstIndex = -1;
             for (uint32_t i = ctx.item.get_local_id(0); i < n; i += ctx.item.get_local_range(0)) {
                 if (!variables[ctx, i][ctx].value()) {

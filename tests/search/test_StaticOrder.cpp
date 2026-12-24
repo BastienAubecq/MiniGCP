@@ -13,12 +13,12 @@ TEST_CASE("StaticOrder one unfixed", "[StaticOrder]") {
     IntBitset fixed(allocator, 1);
     IntBitset selected(allocator, 2);
     vector<IntBitset> variables{fixed, selected};
-    StaticOrder<Ptr<IntBitset>> strategy(Ptr<IntBitset>(allocator, variables), 2);
+    StaticOrder<Ptr<IntBitset>> branching(Ptr<IntBitset>(allocator, variables), 2);
 
     bool d = runOnDevice<char>(allocator, 1, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        branches->left(ctx);
         return true;
     })[0];
 
@@ -32,12 +32,12 @@ TEST_CASE("StaticOrder first unfixed", "[StaticOrder]") {
     IntBitset second(allocator, 10);
     IntBitset third(allocator, 3);
     vector<IntBitset> variables{first, second};
-    StaticOrder strategy(Ptr<IntBitset>(allocator, variables), 2);
+    StaticOrder branching(Ptr<IntBitset>(allocator, variables), 2);
 
     bool d = runOnDevice<char>(allocator, 1, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        branches->left(ctx);
         return true;
     })[0];
 
@@ -51,10 +51,10 @@ TEST_CASE("StaticOrder all fixed", "[StaticOrder]") {
     IntBitset second(allocator, 1);
     IntBitset third(allocator, 1);
     vector<IntBitset> variables{first, second, third};
-    StaticOrder strategy(Ptr<IntBitset>(allocator, variables), 2);
+    StaticOrder branching(Ptr<IntBitset>(allocator, variables), 2);
 
     bool d = runOnDevice<char>(allocator, 1, [=](Context ctx) {
-        return strategy.split(ctx).has_value();
+        return branching.branch(ctx).has_value();
     })[0];
 
     REQUIRE_FALSE(d);
@@ -64,12 +64,12 @@ TEST_CASE("StaticOrder concurrent few variables", "[StaticOrder][concurrent]") {
     Allocator allocator;
     IntBitsetPtr variables(allocator, 10, 10);
     for (int i = 0; i < 5; i++) variables[i][allocator].fix(5);
-    StaticOrder strategy(variables, 10);
+    StaticOrder branching(variables, 10);
 
     bool d = runOnDevice<char>(allocator, 16, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        if (ctx.item.get_local_id(0) == 0) decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        if (ctx.item.get_local_id(0) == 0) branches->left(ctx);
         return true;
     })[0];
 
@@ -81,12 +81,12 @@ TEST_CASE("StaticOrder concurrent many variables", "[StaticOrder][concurrent]") 
     Allocator allocator;
     IntBitsetPtr variables(allocator, 10, 100);
     for (int i = 0; i < 5; i++) variables[i][allocator].fix(5);
-    StaticOrder strategy(variables, 100);
+    StaticOrder branching(variables, 100);
 
     bool d = runOnDevice<char>(allocator, 16, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        branches->left(ctx);
         return true;
     })[0];
 

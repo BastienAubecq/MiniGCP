@@ -36,7 +36,7 @@ TEST_CASE("NQueens statistics", "[NQueens][example]") {
     auto model = nQueens.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 14200);
     REQUIRE(stats.nNodes == 232163);
@@ -63,7 +63,7 @@ TEST_CASE("NQueens_binary statistics", "[NQueens_binary][example]") {
     auto model = nQueens.binaryModel();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 14200);
     REQUIRE(stats.nNodes == 232163);

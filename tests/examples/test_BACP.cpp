@@ -38,7 +38,7 @@ TEST_CASE("BACP statistics", "[BACP][example]") {
     auto model = bacp.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 7);
     REQUIRE(stats.nNodes == 217);

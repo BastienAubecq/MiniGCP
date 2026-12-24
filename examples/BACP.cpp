@@ -89,8 +89,8 @@ public:
 
         IntInterval maximumLoad(allocator);
         constraints.add(Maximum(allocator, maximumLoad, loads, nPeriods));
-        FirstFail strategy(period, nCourses);
-        return Model(allocator, constraints, Minimization(maximumLoad), strategy, period, nCourses);
+        FirstFail branching(period, nCourses);
+        return Model(allocator, constraints, Minimization(maximumLoad), branching, period, nCourses);
     }
 };
 

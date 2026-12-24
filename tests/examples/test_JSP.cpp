@@ -56,7 +56,7 @@ TEST_CASE("JSP_binary feasible", "[JSP][example]") {
         JSP jsp(path);
         auto model = jsp.binaryModel();
         DFSSolver solver(model, testParams);
-        solver.solve([](SearchStatistics stats) {
+        solver.solve([](Statistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
 
@@ -70,7 +70,7 @@ TEST_CASE("JSP_binary statistics", "[JSP][example]") {
     auto model = rcpsp.binaryModel();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 4);
     REQUIRE(stats.nNodes == 205);
@@ -86,7 +86,7 @@ TEST_CASE("JSP_cumulative feasible", "[JSP][example]") {
         JSP jsp(path);
         auto model = jsp.cumulativeModel();
         DFSSolver solver(model, testParams);
-        solver.solve([](SearchStatistics stats) {
+        solver.solve([](Statistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
 
@@ -100,7 +100,7 @@ TEST_CASE("JSP_cumulative statistics", "[JSP][example]") {
     auto model = rcpsp.cumulativeModel();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 4);
     REQUIRE(stats.nNodes == 219);

@@ -6,7 +6,7 @@
 namespace cp {
 
     /**
-     * @brief Decision :
+     * @brief Branches :
      * Fix the domain of a variable to a value in the left branch.
      * Remove that value in the right branch.
      * Leaf node if the variable is already fixed.
@@ -17,14 +17,14 @@ namespace cp {
     public:
         FixRemove(T x, int32_t v) : x(x), v(v) {}
 
-        void applyLeft(Context ctx) const {
+        void left(Context ctx) const {
             //printf("Fix %d to %d\n", x.index, v);
             //ctx[x].print();
             x[ctx].fix(v);
             //ctx[x].print();
         }
 
-        void applyRight(Context ctx) const {
+        void right(Context ctx) const {
             //printf("Remove %d from %d\n", v, x.index);
             //ctx[x].print();
             x[ctx].remove(v);

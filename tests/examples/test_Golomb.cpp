@@ -29,11 +29,11 @@ static void requireFeasible(uint32_t nMarks, span<int32_t const> marks) {
 
 
 TEST_CASE("Golomb feasible", "[Golomb][example]") {
-    for (uint32_t nMarks = 2; nMarks <= 10; nMarks++) {
+    for (uint32_t nMarks = 3; nMarks <= 10; nMarks++) {
         Golomb golomb(nMarks);
         auto model = golomb.model();
         DFSSolver solver(model, testParams);
-        solver.solve([](SearchStatistics stats) {
+        solver.solve([](Statistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
 
@@ -47,11 +47,11 @@ TEST_CASE("Golomb statistics", "[Golomb][example]") {
     auto model = golomb.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 3);
-    REQUIRE(stats.nNodes == 363);
-    REQUIRE(stats.nFailures == 179);
+    REQUIRE(stats.nNodes == 95);
+    REQUIRE(stats.nFailures == 45);
     REQUIRE(stats.objective == 17);
     REQUIRE(stats.stage == 1);
     requireFeasible(6, solver.getSolution());

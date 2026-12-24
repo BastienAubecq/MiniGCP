@@ -25,7 +25,7 @@ namespace cp {
             }
         }
 
-        void solve(Context ctx, auto solver, SearchLimit auto searchLimit, SearchLimit auto printLimit) const {
+        void solve(Context ctx, auto solver, Limit auto searchLimit, Limit auto printLimit) const {
             if (solver.statistics[1].stage == 0) {
                 // Generate subproblems with one group
                 if (ctx.item.get_group(0) != 0) return;
@@ -67,7 +67,7 @@ namespace cp {
             }
         }
 
-        void generate(Context ctx, auto solver, SearchLimit auto searchLimit, SearchLimit auto printLimit) const {
+        void generate(Context ctx, auto solver, Limit auto searchLimit, Limit auto printLimit) const {
             // Generate balanced subproblems with a BFS
             uint32_t i = solver.statistics->nGeneratedSubproblems;
             while (solver.continueSearch(ctx, searchLimit, printLimit)) {
@@ -75,7 +75,7 @@ namespace cp {
                     // Add left and right children
                     solver.data.saveState(ctx, dfs.stackSize * ctx.item.get_group_range(0) + nSubproblems);
                     if (ctx.item.get_local_id(0) == 0) {
-                        solver.decision[ctx].applyLeft(ctx);
+                        solver.branches[ctx].left(ctx);
                         solver.statistics->nGeneratedSubproblems++;
                     }
                     uint32_t j = remainingSubproblems[ctx, i++];
@@ -85,7 +85,7 @@ namespace cp {
                     solver.data.saveState(ctx, dfs.stackSize * ctx.item.get_group_range(0) + j);
                     solver.data.restoreState(ctx, dfs.stackSize * ctx.item.get_group_range(0) + nSubproblems);
                     if (ctx.item.get_local_id(0) == 0) {
-                        solver.decision[ctx].applyRight(ctx);
+                        solver.branches[ctx].right(ctx);
                         solver.statistics->nGeneratedSubproblems++;
                     }
                     j = remainingSubproblems[ctx, i++];
@@ -142,13 +142,13 @@ namespace cp {
     /**
      * @brief Embarrassingly parallel search solver
      */
-    template<Objective Objective, SearchStrategy Strategy, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
-    class EPSSolver : public Solver<Objective, Strategy, Variables, DeviceParams, Constraint...> {
+    template<Objective Objective, Branching Branching, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
+    class EPSSolver : public Solver<Objective, Branching, Variables, DeviceParams, Constraint...> {
     public:
-        EPSSolver(Model<Objective, Strategy, Variables, Constraint...> model, DeviceParams params, uint32_t nSubproblems) :
-            Solver<Objective, Strategy, Variables, DeviceParams, Constraint...>(model, params),
-            eps(model.allocator, nSubproblems, model.strategy.maxDepth()) {
-            this->initialize(model, nSubproblems, params.nGroups * model.strategy.maxDepth() + nSubproblems + 1);
+        EPSSolver(Model<Objective, Branching, Variables, Constraint...> model, DeviceParams params, uint32_t nSubproblems) :
+            Solver<Objective, Branching, Variables, DeviceParams, Constraint...>(model, params),
+            eps(model.allocator, nSubproblems, model.branching.maxDepth()) {
+            this->initialize(model, nSubproblems, params.nGroups * model.branching.maxDepth() + nSubproblems + 1);
         }
 
         /**
@@ -156,7 +156,7 @@ namespace cp {
          * @param searchLimit Limit after which the search is stopped
          * @param printLimit Limit after which the statistics are printed
          */
-        void solve(SearchLimit auto searchLimit, SearchLimit auto printLimit) {
+        void solve(Limit auto searchLimit, Limit auto printLimit) {
             auto eps = this->eps;
             this->solveWith(searchLimit, 2, [=](Context ctx, auto solver) {
                 eps.solve(ctx, solver, searchLimit, printLimit);

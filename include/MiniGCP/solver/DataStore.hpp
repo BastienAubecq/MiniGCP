@@ -8,9 +8,8 @@
 #include <optional>
 #include <stdexcept>
 #include "sycl/sycl.hpp"
-#include "MiniGCP/search/Decision.hpp"
-#include "MiniGCP/search/SearchLimit.hpp"
-#include "MiniGCP/search/SearchStatistics.hpp"
+#include "MiniGCP/search/Limit.hpp"
+#include "MiniGCP/search/Statistics.hpp"
 #include "MiniGCP/solver/Context.hpp"
 
 namespace cp {
@@ -23,13 +22,12 @@ namespace cp {
 
     /**
      * @brief Device-side data
-     * @tparam Decision Decision type
      * @tparam Variables Variables pointer type
      * @tparam localLocal Whether to store local data in local memory
      * @tparam localState Whether to store state data in local memory
      * @tparam localTemporary Whether to store temporary data in local memory
      */
-    template<Decision Decision, IntVarPtr Variables, bool localLocal, bool localState, bool localTemporary>
+    template<IntVarPtr Variables, bool localLocal, bool localState, bool localTemporary>
     class DataStore {
     public:
         Variables variables;

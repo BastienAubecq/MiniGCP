@@ -98,8 +98,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Maximum(allocator, objective, start + durationPtr, nJobs * nMachines));
-        FirstFail strategy(start, nJobs * nMachines);
-        return Model(allocator, constraints, Minimization(objective), strategy, start, nJobs * nMachines);
+        FirstFail branching(start, nJobs * nMachines);
+        return Model(allocator, constraints, Minimization(objective), branching, start, nJobs * nMachines);
     }
 
 
@@ -135,8 +135,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Maximum(allocator, objective, start + durationPtr, nJobs * nMachines));
-        FirstFail strategy(start, nJobs * nMachines);
-        return Model(allocator, constraints, Minimization(objective), strategy, start, nJobs * nMachines);
+        FirstFail branching(start, nJobs * nMachines);
+        return Model(allocator, constraints, Minimization(objective), branching, start, nJobs * nMachines);
     }
 };
 

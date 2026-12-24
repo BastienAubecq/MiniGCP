@@ -127,8 +127,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Maximum(allocator, objective, start + durationsPtr, nActivities));
-        FirstFail strategy(start, nActivities);
-        return Model(allocator, constraints, Minimization(objective), strategy, start, nActivities);
+        FirstFail branching(start, nActivities);
+        return Model(allocator, constraints, Minimization(objective), branching, start, nActivities);
     }
 
 
@@ -179,8 +179,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Maximum(allocator, objective, start + durationsPtr, nActivities));
-        FirstFail strategy(start, nActivities);
-        return Model(allocator, constraints, Minimization(objective), strategy, start, nActivities);
+        FirstFail branching(start, nActivities);
+        return Model(allocator, constraints, Minimization(objective), branching, start, nActivities);
     }
 };
 

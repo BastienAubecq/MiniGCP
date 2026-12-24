@@ -34,8 +34,8 @@ public:
         }
         constraints.add(AllDifferentFWC(allocator, occurrences, k * n));
 
-        FirstFail strategy(starts, n);
-        return Model(allocator, constraints, Satisfaction(), strategy, starts, n);
+        FirstFail branching(starts, n);
+        return Model(allocator, constraints, Satisfaction(), branching, starts, n);
     }
 };
 

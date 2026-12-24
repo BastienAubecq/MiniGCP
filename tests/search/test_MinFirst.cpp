@@ -13,12 +13,12 @@ TEST_CASE("MinFirst one unfixed", "[MinFirst]") {
     IntInterval fixed(allocator, 1);
     IntInterval selected(allocator, 2);
     vector<IntInterval> variables{fixed, selected};
-    MinFirst<Ptr<IntInterval>> strategy(Ptr<IntInterval>(allocator, variables), 2);
+    MinFirst<Ptr<IntInterval>> branching(Ptr<IntInterval>(allocator, variables), 2);
 
     bool d = runOnDevice<char>(allocator, 1, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        branches->left(ctx);
         return true;
     })[0];
 
@@ -31,12 +31,12 @@ TEST_CASE("MinFirst smallest value", "[MinFirst]") {
     IntInterval large(allocator, 10, 20);
     IntInterval small(allocator, 3, 25);
     vector<IntInterval> variables{large, small};
-    MinFirst strategy(Ptr<IntInterval>(allocator, variables), 2);
+    MinFirst branching(Ptr<IntInterval>(allocator, variables), 2);
 
     bool d = runOnDevice<char>(allocator, 1, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        branches->left(ctx);
         return true;
     })[0];
 
@@ -49,10 +49,10 @@ TEST_CASE("MinFirst all fixed", "[MinFirst]") {
     IntInterval first(allocator, 1);
     IntInterval second(allocator, 1);
     vector<IntInterval> variables{first, second};
-    MinFirst strategy(Ptr<IntInterval>(allocator, variables), 2);
+    MinFirst branching(Ptr<IntInterval>(allocator, variables), 2);
 
     bool d = runOnDevice<char>(allocator, 1, [=](Context ctx) {
-        return strategy.split(ctx).has_value();
+        return branching.branch(ctx).has_value();
     })[0];
 
     REQUIRE_FALSE(d);
@@ -64,12 +64,12 @@ TEST_CASE("MinFirst concurrent few variables", "[MinFirst][concurrent]") {
     for (int i = 0; i < 10; i++) {
         if (i != 5) variables[i][allocator].removeBelow(5);
     }
-    MinFirst strategy(variables, 10);
+    MinFirst branching(variables, 10);
 
     bool d = runOnDevice<char>(allocator, 16, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        if (ctx.item.get_local_id(0) == 0) decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        if (ctx.item.get_local_id(0) == 0) branches->left(ctx);
         return true;
     })[0];
 
@@ -83,12 +83,12 @@ TEST_CASE("MinFirst concurrent many variables", "[MinFirst][concurrent]") {
     for (int i = 0; i < 100; i++) {
         if (i != 5) variables[i][allocator].removeBelow(5);
     }
-    MinFirst strategy(variables, 100);
+    MinFirst branching(variables, 100);
 
     bool d = runOnDevice<char>(allocator, 16, [=](Context ctx) {
-        auto decision = strategy.split(ctx);
-        if (!decision) return false;
-        decision->applyLeft(ctx);
+        auto branches = branching.branch(ctx);
+        if (!branches) return false;
+        branches->left(ctx);
         return true;
     })[0];
 

@@ -44,8 +44,8 @@ public:
         constraints.add(distances[allocator, 0] < distances[allocator, nDistances - 1]);
         constraints.add(AllDifferentFWC(allocator, distances, nDistances));
 
-        StaticOrder strategy(marks, nMarks);
-        return Model(allocator, constraints, Minimization(marks[nMarks - 1]), strategy, marks, nMarks);
+        StaticOrder branching(marks, nMarks);
+        return Model(allocator, constraints, Minimization(marks[nMarks - 1]), branching, marks, nMarks);
     }
 };
 

@@ -60,8 +60,8 @@ int main() {
     constraints.add(AllDifferentFWC(allocator, -queens + Range(), n));
 
     // 4) Create the solver
-    FirstFail strategy(queens, n);
-    Model model(allocator, constraints, Satisfaction(), strategy, queens, n);
+    FirstFail branching(queens, n);
+    Model model(allocator, constraints, Satisfaction(), branching, queens, n);
     DeviceParams<96> params(sycl::gpu_selector_v, 568);
     EPSSolver solver(model, params, 10000);
 
@@ -79,7 +79,7 @@ Secondly, an array of $n$ bitset variables, each with $n$ possible values, is al
 
 Thirdly, the model's constraints are specified. Only types that were declared in the first step can be used here.
 
-Then, the solver is created. Here, [`EPSSolver`](./include/MiniGCP/solver/EPSSolver.hpp) is used, which decomposes the problem into many independent subproblems and solves them simultaneously using many threads. The solver takes as arguments a model, some device-related parameters, and some solver-specific parameters. [`Model`](./include/MiniGCP/model/Model.hpp) is a struct that contains the constraints, the allocator, the type of problem (satisfaction or optimization with an objective variable), a search strategy, and the decision variables. The search strategy defines how the search space is split at each node. The [`FirstFail`](./include/MiniGCP/search/FirstFail.hpp) strategy is used, which chooses the unfixed variable with the smallest domain, fixes it to its minimum value on the left side, and removes that value on the right side. The device parameters specify the use of a GPU with 568 groups of 96 threads. Each group can solve one subproblem at a time. The 96 threads in each group are used to parallelize the filtering process within each node. The last argument specifies that 10000 problems should be generated.
+Then, the solver is created. Here, [`EPSSolver`](./include/MiniGCP/solver/EPSSolver.hpp) is used, which decomposes the problem into many independent subproblems and solves them simultaneously using many threads. The solver takes as arguments a model, some device-related parameters, and some solver-specific parameters. [`Model`](./include/MiniGCP/model/Model.hpp) is a struct that contains the constraints, the allocator, the type of problem (satisfaction or optimization with an objective variable), a search branching, and the branches variables. The branching defines how the search space is split at each node. The [`FirstFail`](./include/MiniGCP/search/FirstFail.hpp) branching is used, which chooses the unfixed variable with the smallest domain, fixes it to its minimum value on the left side, and removes that value on the right side. The device parameters specify the use of a GPU with 568 groups of 96 threads. Each group can solve one subproblem at a time. The 96 threads in each group are used to parallelize the filtering process within each node. The last argument specifies that 10000 problems should be generated.
 
 Finally, the problem is solved and the last solution found is printed. For an optimization problem, this would be the optimal solution. Two limits are specified. The first is the limit after which the search stops. `noLimit` is used to fully explore the search tree and find all solutions. The second one specifies the interval at which the solver pauses to print some statistics showing its progress. `solutionLimit(1000)` prints statistics after every 1000 solutions found.
 
@@ -152,9 +152,9 @@ The `parallel` field specifies whether the constraint is parallelized. If so, th
 
 Finally, the propagation function is defined. Variables and arrays are represented with an index instead of a direct reference or pointer because their location depends on where the data is stored, which differs between host and device code and depending on the current thread. A [`Context`](./include/MiniGCP/solver/Context.hpp) object is passed to all methods that are called by the solver. It contains the current location of the data and allows access to it with the subscript operator. The `item` field is the [`sycl::nd_item<1>`](https://github.khronos.org/SYCL_Reference/iface/nd_item.html) object of the current thread. It provides the current thread's index, the group's size, and a [`sycl::group<1>`](https://github.khronos.org/SYCL_Reference/iface/group.html) object, which is required to use [SYCL coordination functions](https://github.khronos.org/SYCL_Reference/iface/group-algorithms-library.html). All operations on the domain of a variable return a [`DomainChange`](./include/MiniGCP/state/DomainChange.hpp) enum value that indicates whether the operation modified anything and whether an inconsistency was detected. These changes can be combined with the `|` operator and are returned by the propagation function. In the case of the `NotEqual` constraint, we check whether either variable is fixed to a value. If so, that value is removed from the domain of the other variable.
 
-## Defining a search strategy
+## Defining a branching
 
-A search strategy is a class that implements the [`SearchStrategy`](./include/MiniGCP/search/SearchStrategy.hpp) concept. It provides a function that returns a decision specifying how to generate the children of a node. A decision is a class that implements the [`Decision`](./include/MiniGCP/search/Decision.hpp) concept. The solver calls it to move to the left or right child of the current node. Here's the definition of the `FirstFail` strategy and its `FixRemove` decision.
+A branching is a class that implements the [`Branching`](./include/MiniGCP/search/Branching.hpp) concept. It provides a function that returns branches specifying how to move from the current node to its children in the search tree. Branches implement the [`Branches`](./include/MiniGCP/search/Branches.hpp) concept. The solver calls its methods to move to the left or right child. Here's the definition of the `FirstFail` branching and its `FixRemove` branches.
 
 ```cpp
 #include <limits>
@@ -168,11 +168,11 @@ class FixRemove {
 public:
     FixRemove(T x, int32_t v) : x(x), v(v) {}
 
-    void applyLeft(Context ctx) const {
+    void left(Context ctx) const {
         x[ctx].fix(v);
     }
 
-    void applyRight(Context ctx) const {
+    void right(Context ctx) const {
         x[ctx].remove(v);
     }
 
@@ -187,7 +187,7 @@ public:
     FirstFail(T variables, uint32_t n) : variables(variables), n(n) {}
 
     // 2) Choose how to split the search space
-    std::optional<FixRemove<IntVarIn<T>>> split(Context ctx) const {
+    std::optional<FixRemove<IntVarIn<T>>> branch(Context ctx) const {
         int32_t smallestSize = std::numeric_limits<int32_t>::max();
         uint32_t smallestIndex = -1;
         for (uint32_t i = ctx.item.get_local_id(0); i < n; i += ctx.item.get_local_range(0)) {
@@ -209,8 +209,8 @@ private:
 };
 ```
 
-As for the constraints, decisions and search strategies are templates that take as parameters the types of the variables they operate on. Their methods also take the same `ctx` object as argument.
+As for the constraints, branches and branchings are templates that take as parameters the types of the variables they operate on. Their methods also take the same `ctx` object as argument.
 
-The `applyLeft` and `applyRight` methods are called by a single thread and perform an operation on a variable in order to move to the children of the current node. On the left side, `FixRemove` fixes a variable to a value. On the right side, it removes that value from the variable's domain.
+The `left` and `right` methods are called by a single thread and perform an operation on a variable in order to move to the children of the current node. On the left side, `FixRemove` fixes a variable to a value. On the right side, it removes that value from the variable's domain.
 
-The `split` function is called by a group of threads. In the case of `FirstFail`, these threads are used to identify the unfixed variable with the smallest domain. If such a variable is found, a `FixRemove` object containing that variable and its smallest possible value is returned. Otherwise, an empty optional is returned, meaning the current node is a leaf and a solution has been found.
+The `branch` function is called by a group of threads. In the case of `FirstFail`, these threads are used to identify the unfixed variable with the smallest domain. If such a variable is found, a `FixRemove` object containing that variable and its smallest possible value is returned. Otherwise, an empty optional is returned, meaning the current node is a leaf and a solution has been found.

@@ -36,7 +36,7 @@ TEST_CASE("Square statistics", "[Square][example]") {
     auto model = square.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 8);
     REQUIRE(stats.nNodes == 18139);

@@ -21,14 +21,14 @@ namespace cp {
          * @brief Perform a DFS search starting at the current node
          * @return Whether the search is completed
          */
-        bool solve(Context ctx, auto solver, SearchLimit auto searchLimit, SearchLimit auto printLimit) const {
+        bool solve(Context ctx, auto solver, Limit auto searchLimit, Limit auto printLimit) const {
             while (solver.continueSearch(ctx, searchLimit, printLimit)) {
                 if (solver.exploreCurrent(ctx)) {
                     // Push state
                     uint32_t t = top[ctx];
                     if (t >= stackSize) {
                         if (ctx.item.get_local_id(0) == 0) ctx.error <<
-                            "Stack overflow. This probably means that the search strategy specified an incorrect maximum depth.\n";
+                            "Stack overflow. This probably means that the branching specified an incorrect maximum depth.\n";
                         return true;
                     }
                     sycl::group_barrier(ctx.item.get_group());
@@ -36,7 +36,7 @@ namespace cp {
                     solver.data.saveState(ctx, ctx.item.get_group_range(0) * t + ctx.item.get_group(0));
 
                     // Move left
-                    if (ctx.item.get_local_id(0) == 0) solver.decision[ctx].applyLeft(ctx);
+                    if (ctx.item.get_local_id(0) == 0) solver.branches[ctx].left(ctx);
                 }
                 else {
                     // Pop state
@@ -47,7 +47,7 @@ namespace cp {
                     solver.data.restoreState(ctx, ctx.item.get_group_range(0) * (t - 1) + ctx.item.get_group(0));
 
                     // Move right
-                    if (ctx.item.get_local_id(0) == 0) solver.decision[ctx].applyRight(ctx);
+                    if (ctx.item.get_local_id(0) == 0) solver.branches[ctx].right(ctx);
                 }
                 sycl::group_barrier(ctx.item.get_group());
             }
@@ -59,14 +59,14 @@ namespace cp {
     /**
      * @brief Depth-first search solver
      */
-    template<Objective Objective, SearchStrategy Strategy, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
-    class DFSSolver : public Solver<Objective, Strategy, Variables, DeviceParams, Constraint...> {
+    template<Objective Objective, Branching Branching, IntVarPtr Variables, IsDeviceParams DeviceParams, Constraint... Constraint>
+    class DFSSolver : public Solver<Objective, Branching, Variables, DeviceParams, Constraint...> {
     public:
-        DFSSolver(Model<Objective, Strategy, Variables, Constraint...> model, DeviceParams params) :
-            Solver<Objective, Strategy, Variables, DeviceParams, Constraint...>(model, params),
-            dfs(model.allocator, model.strategy.maxDepth()) {
+        DFSSolver(Model<Objective, Branching, Variables, Constraint...> model, DeviceParams params) :
+            Solver<Objective, Branching, Variables, DeviceParams, Constraint...>(model, params),
+            dfs(model.allocator, model.branching.maxDepth()) {
             if (params.nGroups != 1) throw std::invalid_argument("DFSSolver uses a single group of threads");
-            this->initialize(model, 0, params.nGroups * model.strategy.maxDepth());
+            this->initialize(model, 0, params.nGroups * model.branching.maxDepth());
         }
 
         /**
@@ -74,7 +74,7 @@ namespace cp {
          * @param searchLimit Limit after which the search is stopped
          * @param printLimit Limit after which the statistics are printed
          */
-        void solve(SearchLimit auto searchLimit, SearchLimit auto printLimit) {
+        void solve(Limit auto searchLimit, Limit auto printLimit) {
             auto dfs = this->dfs;
             this->solveWith(searchLimit, 1, [=](Context ctx, auto solver) {
                 if (!solver.data.isActive(ctx)) {

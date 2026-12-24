@@ -9,7 +9,7 @@ namespace cp {
     /**
      * @brief Statistics collected by the solver during the search
      */
-    class SearchStatistics {
+    class Statistics {
     public:
         /**
          * @brief Number of nodes explored
@@ -126,7 +126,7 @@ namespace cp {
     };
 
 
-    inline std::ostream& operator<<(std::ostream& stream, SearchStatistics const& stats) {
+    inline std::ostream& operator<<(std::ostream& stream, Statistics const& stats) {
         stream << 
             stats.nNodes << " nodes, " <<
             stats.nSolutions << " solutions, " <<
@@ -137,8 +137,8 @@ namespace cp {
         return stream;
     }
 
-    inline SearchStatistics operator+(SearchStatistics stats1, SearchStatistics stats2) {
-        return SearchStatistics(
+    inline Statistics operator+(Statistics stats1, Statistics stats2) {
+        return Statistics(
             stats1.nNodes + stats2.nNodes,
             stats1.nSolutions + stats2.nSolutions,
             stats1.nFailures + stats2.nFailures,
@@ -149,8 +149,8 @@ namespace cp {
         );
     }
 
-    inline SearchStatistics operator-(SearchStatistics stats1, SearchStatistics stats2) {
-        return SearchStatistics(
+    inline Statistics operator-(Statistics stats1, Statistics stats2) {
+        return Statistics(
             stats1.nNodes - stats2.nNodes,
             stats1.nSolutions - stats2.nSolutions,
             stats1.nFailures - stats2.nFailures,

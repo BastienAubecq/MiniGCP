@@ -91,8 +91,8 @@ public:
             constraints.add(SumSeq(allocator, Const(boardSize), yOverlap * s, nSquares));
         }
 
-        Sequential strategy(MinFirst(x, nSquares), MinFirst(y, nSquares));
-        return Model(allocator, constraints, Satisfaction(), strategy, xy, 2 * nSquares);
+        Sequential branching(MinFirst(x, nSquares), MinFirst(y, nSquares));
+        return Model(allocator, constraints, Satisfaction(), branching, xy, 2 * nSquares);
     }
 };
 

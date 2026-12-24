@@ -10,7 +10,7 @@
 namespace cp {
 
     /**
-     * @brief Search strategy :
+     * @brief Branching :
      * Select the unfixed variable with the smallest minimum value.
      * Fix the variable to its minimum value in the left branch.
      * Remove that value in the right branch.
@@ -21,7 +21,7 @@ namespace cp {
     public:
         MinFirst(T variables, uint32_t n) : variables(variables), n(n) {}
 
-        std::optional<FixRemove<IntVarIn<T>>> split(Context ctx) const {
+        std::optional<FixRemove<IntVarIn<T>>> branch(Context ctx) const {
             int32_t smallestMin = std::numeric_limits<int32_t>::max();
             int32_t smallestIndex = -1;
             for (uint32_t i = ctx.item.get_local_id(0); i < n; i += ctx.item.get_local_range(0)) {

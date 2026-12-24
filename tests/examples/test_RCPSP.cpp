@@ -42,7 +42,7 @@ TEST_CASE("RCPSP feasible", "[RCPSP][example]") {
         RCPSP rcpsp(nAct, 4, nAct);
         auto model = rcpsp.model();
         DFSSolver solver(model, testParams);
-        solver.solve([](SearchStatistics stats) {
+        solver.solve([](Statistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
 
@@ -56,7 +56,7 @@ TEST_CASE("RCPSP statistics", "[RCPSP][example]") {
     auto model = rcpsp.model();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 3);
     REQUIRE(stats.nNodes == 125);
@@ -72,7 +72,7 @@ TEST_CASE("RCPSP_binary feasible", "[RCPSP_binary][example]") {
         RCPSP rcpsp(nAct, 4, nAct);
         auto model = rcpsp.binaryModel();
         DFSSolver solver(model, testParams);
-        solver.solve([](SearchStatistics stats) {
+        solver.solve([](Statistics stats) {
             return stats.nSolutions > 0 && stats.nNodes >= 1000;
         }, noLimit);
 
@@ -86,7 +86,7 @@ TEST_CASE("RCPSP_binary statistics", "[RCPSP_binary][example]") {
     auto model = rcpsp.binaryModel();
     DFSSolver solver(model, testParams);
     solver.solve(noLimit, noLimit);
-    SearchStatistics stats = solver.getStatistics();
+    Statistics stats = solver.getStatistics();
 
     REQUIRE(stats.nSolutions == 3);
     REQUIRE(stats.nNodes == 125);

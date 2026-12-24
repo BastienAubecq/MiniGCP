@@ -87,8 +87,8 @@ public:
 
         IntInterval objective(allocator);
         constraints.add(Sum(allocator, objective, cost, n));
-        FirstFail strategy(succ, n);
-        return Model(allocator, constraints, Minimization(objective), strategy, succ, n);
+        FirstFail branching(succ, n);
+        return Model(allocator, constraints, Minimization(objective), branching, succ, n);
     }
 };
 

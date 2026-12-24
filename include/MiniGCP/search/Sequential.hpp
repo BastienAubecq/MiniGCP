@@ -2,43 +2,43 @@
 #define MINIGCP_SEQUENTIAL
 
 #include <tuple>
-#include "MiniGCP/search/SearchStrategy.hpp"
+#include "MiniGCP/search/Branching.hpp"
 #include "MiniGCP/solver/Context.hpp"
 
 namespace cp {
 
     /**
-     * @brief Search strategy : return the decision from the first strategy that returns one
-     * @tparam Strategy Types of the strategies
+     * @brief Branching : return the branches from the first branching that returns any
+     * @tparam Branchings Branchings
      */
-    template<SearchStrategy... Strategy>
+    template<Branching... Branchings>
     class Sequential {
     public:
-        Sequential(Strategy... strategies) : strategies(strategies...) {}
+        Sequential(Branchings... branchings) : branchings(branchings...) {}
 
-        auto split(Context ctx) const {
-            return std::apply([=](Strategy... strategy) {
-                return split(ctx, strategy...);
-            }, strategies);
+        auto branch(Context ctx) const {
+            return std::apply([=](Branchings... branching) {
+                return branch(ctx, branching...);
+            }, branchings);
         }
 
         uint32_t maxDepth() const {
-            return std::apply([=](Strategy... strategy) {
-                return (strategy.maxDepth() + ...);
-            }, strategies);
+            return std::apply([=](Branchings... branching) {
+                return (branching.maxDepth() + ...);
+            }, branchings);
         }
     
     private:
-        std::tuple<Strategy...> strategies;
+        std::tuple<Branchings...> branchings;
         
-        static auto split(Context ctx, SearchStrategy auto strategy) {
-            return strategy.split(ctx);
+        static auto branch(Context ctx, Branching auto branching) {
+            return branching.branch(ctx);
         }
 
-        static auto split(Context ctx, SearchStrategy auto strategy, SearchStrategy auto... other) {
-            auto d = strategy.split(ctx);
+        static auto branch(Context ctx, Branching auto branching, Branching auto... other) {
+            auto d = branching.branch(ctx);
             if (d) return d;
-            return split(ctx, other...);
+            return branch(ctx, other...);
         }
     };
 

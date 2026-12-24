@@ -3,43 +3,42 @@
 
 #include <concepts>
 #include <type_traits>
-#include "sycl/sycl.hpp"
-#include "MiniGCP/search/SearchStatistics.hpp"
+#include "MiniGCP/search/Statistics.hpp"
 
 namespace cp {
 
     /**
-     * @brief Search limit function.
+     * @brief Limit function.
      * It determines whether the search should be stopped based on the current search statistics.
      */
     template<typename T>
-    concept SearchLimit = std::invocable<T, SearchStatistics> &&
-        std::same_as<std::invoke_result_t<T, SearchStatistics>, bool>;
+    concept Limit = std::invocable<T, Statistics> &&
+        std::same_as<std::invoke_result_t<T, Statistics>, bool>;
 
 
     /**
-     * @brief Search limit : fully explore the search tree
+     * @brief Limit : fully explore the search tree
      */
-    inline auto noLimit = [](SearchStatistics) {
+    inline auto noLimit = [](Statistics) {
         return false;
     };
 
 
     /**
-     * @brief Search limit : stop after n nodes
+     * @brief Limit : stop after n nodes
      */
     inline auto nodeLimit(uint32_t n) {
-        return [=](SearchStatistics stats) {
+        return [=](Statistics stats) {
             return stats.nNodes >= n;
         };
     }
 
 
     /**
-     * @brief Search limit : stop after n solutions
+     * @brief Limit : stop after n solutions
      */
     inline auto solutionLimit(uint32_t n) {
-        return [=](SearchStatistics stats) {
+        return [=](Statistics stats) {
             return stats.nSolutions >= n;
         };
     }
